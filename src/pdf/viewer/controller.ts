@@ -34,6 +34,8 @@ export interface ControllerEvents {
   /** Unsaved PDF.js changes (form values, editors) appeared or were cleared. */
   onModified: (modified: boolean) => void;
   onEditorMode: (mode: number) => void;
+  /** PDF.js undo/redo availability for its own editors (PDF-25). */
+  onEditorHistory: (canUndo: boolean, canRedo: boolean) => void;
 }
 
 export class PasswordCancelled extends Error {
@@ -64,6 +66,8 @@ export class PdfController {
   private abort = new AbortController();
   private resizeObserver: ResizeObserver;
   editorMode = 0;
+  /** Password the document was opened with, reused by MuPDF. */
+  password: string | undefined;
 
   static async create(
     container: HTMLDivElement,
@@ -117,6 +121,11 @@ export class PdfController {
       this.editorMode = e.mode;
       this.events.onEditorMode(e.mode);
     });
+    this.on(
+      "annotationeditorstateschanged",
+      (e: { details: { hasSomethingToUndo?: boolean; hasSomethingToRedo?: boolean } }) =>
+        this.events.onEditorHistory(!!e.details.hasSomethingToUndo, !!e.details.hasSomethingToRedo),
+    );
     this.on("updatefindmatchescount", (e: { matchesCount: FindState }) =>
       this.events.onFind(e.matchesCount),
     );
@@ -180,13 +189,20 @@ export class PdfController {
     });
     this.task = task;
     let retry = false;
-    task.onPassword = (update: (pw: string) => void) => {
+    task.onPassword = (update: (pw: string) => void, reason: number) => {
+      // A reload of a document already unlocked reuses its password.
+      if (this.password && reason === pdfjsLib.PasswordResponses.NEED_PASSWORD && !retry) {
+        retry = true;
+        update(this.password);
+        return;
+      }
       void this.events.askPassword(retry).then((pw) => {
         retry = true;
         if (pw === null) {
           void task.destroy();
           return;
         }
+        this.password = pw;
         update(pw);
       });
     };
@@ -277,6 +293,15 @@ export class PdfController {
 
   setSpreadMode(mode: number): void {
     this.viewer.spreadMode = mode;
+  }
+
+  /** Scrolls so that the PDF-space point (x, y) of page index `page` is visible. */
+  scrollToPoint(page: number, x: number, y: number): void {
+    this.viewer.scrollPageIntoView({
+      pageNumber: page + 1,
+      destArray: [null, { name: "XYZ" }, x, y, null],
+      allowNegativeOffset: true,
+    });
   }
 
   goToPage(page: number): void {

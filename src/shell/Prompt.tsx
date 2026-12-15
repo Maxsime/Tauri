@@ -12,7 +12,9 @@ interface PromptRequest {
   password?: boolean;
   multiline?: boolean;
   okLabel?: string;
-  resolve: (value: string | null) => void;
+  /** Checkboxes shown instead of the text field (option dialogs). */
+  checks?: Array<{ key: string; label: string; value: boolean }>;
+  resolve: (value: string | null, checks?: Record<string, boolean>) => void;
 }
 
 const usePrompt = create<{ current: PromptRequest | null }>(() => ({ current: null }));
@@ -24,10 +26,25 @@ export function prompt(opts: Omit<PromptRequest, "resolve">): Promise<string | n
   });
 }
 
-function close(value: string | null) {
+/** Option dialog: resolves with the checkbox values, or null if cancelled. */
+export function chooseOptions(opts: {
+  title: string;
+  message?: string;
+  okLabel?: string;
+  checks: Array<{ key: string; label: string; value: boolean }>;
+}): Promise<Record<string, boolean> | null> {
+  return new Promise((resolve) => {
+    usePrompt.getState().current?.resolve(null);
+    usePrompt.setState({
+      current: { ...opts, resolve: (v, checks) => resolve(v === null ? null : (checks ?? {})) },
+    });
+  });
+}
+
+function close(value: string | null, checks?: Record<string, boolean>) {
   const cur = usePrompt.getState().current;
   usePrompt.setState({ current: null });
-  cur?.resolve(value);
+  cur?.resolve(value, checks);
 }
 
 export function PromptHost() {
@@ -39,6 +56,9 @@ export function PromptHost() {
 
 function PromptDialog({ req }: { req: PromptRequest }) {
   const [value, setValue] = useState(req.initial ?? "");
+  const [checks, setChecks] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries((req.checks ?? []).map((c) => [c.key, c.value])),
+  );
   const input = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
   useEffect(() => {
     input.current?.focus();
@@ -56,7 +76,7 @@ function PromptDialog({ req }: { req: PromptRequest }) {
         aria-label={req.title}
         onSubmit={(e) => {
           e.preventDefault();
-          close(value);
+          close(value, checks);
         }}
         onKeyDown={(e) => {
           if (e.key === "Escape") {
@@ -67,7 +87,18 @@ function PromptDialog({ req }: { req: PromptRequest }) {
       >
         <h2>{req.title}</h2>
         {req.message && <p>{req.message}</p>}
-        {req.multiline ? (
+        {req.checks ? (
+          req.checks.map((c) => (
+            <label key={c.key} className="modal-check">
+              <input
+                type="checkbox"
+                checked={checks[c.key] ?? false}
+                onChange={(e) => setChecks((v) => ({ ...v, [c.key]: e.target.checked }))}
+              />{" "}
+              {c.label}
+            </label>
+          ))
+        ) : req.multiline ? (
           <textarea ref={input} rows={5} value={value} onChange={(e) => setValue(e.target.value)} />
         ) : (
           <input

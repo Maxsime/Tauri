@@ -46,6 +46,9 @@ mockIPC(
       case "write_text":
         console.info("[harness] write", cmd, args);
         return null;
+      case "plugin:dialog|message":
+        // Dev harness: ask/confirm dialogs answer yes.
+        return "Yes";
       default:
         return null;
     }

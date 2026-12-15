@@ -25,11 +25,16 @@ export interface EditToolbarProps {
   ctrl: PdfController;
   mode: number;
   dirty: boolean;
+  canUndo: boolean;
+  canRedo: boolean;
+  onUndo: () => void;
+  onRedo: () => void;
   onSave: () => void;
   children?: React.ReactNode;
 }
 
-export function EditToolbar({ ctrl, mode, dirty, onSave, children }: EditToolbarProps) {
+export function EditToolbar(props: EditToolbarProps) {
+  const { ctrl, mode, dirty, onSave, children } = props;
   const [params, setParams] = useState(DEFAULTS);
   const current = params[mode];
 
@@ -124,7 +129,8 @@ export function EditToolbar({ ctrl, mode, dirty, onSave, children }: EditToolbar
           type="button"
           title={fr.pdf.undo}
           aria-label={fr.pdf.undo}
-          onClick={() => ctrl.editingAction("undo")}
+          disabled={!props.canUndo}
+          onClick={props.onUndo}
         >
           ↶
         </button>
@@ -132,7 +138,8 @@ export function EditToolbar({ ctrl, mode, dirty, onSave, children }: EditToolbar
           type="button"
           title={fr.pdf.redo}
           aria-label={fr.pdf.redo}
-          onClick={() => ctrl.editingAction("redo")}
+          disabled={!props.canRedo}
+          onClick={props.onRedo}
         >
           ↷
         </button>

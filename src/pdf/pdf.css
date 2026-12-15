@@ -41,7 +41,7 @@
 }
 
 .pdf-sidebar {
-  width: 190px;
+  width: 230px;
   flex: none;
   display: flex;
   flex-direction: column;
@@ -153,7 +153,7 @@
 }
 
 .pdf-sidebar + .pdf-container {
-  left: 190px;
+  left: 230px;
 }
 
 .pdf-body .overlay {
@@ -170,4 +170,165 @@
 
 html[data-theme="dark"] .pdf-container {
   background: #18191b;
+}
+
+.pdf-sidebar-tabs {
+  flex-wrap: wrap;
+}
+
+.pdf-sidebar-tabs button {
+  font-size: 0.85em;
+  padding: 2px 4px;
+}
+
+.small {
+  font-size: 0.85em;
+}
+
+/* MuPDF tools: region picking */
+.pdf-container.picking .page {
+  cursor: crosshair;
+}
+
+.pdf-container.picking .textLayer {
+  pointer-events: none;
+}
+
+.pick-band {
+  position: absolute;
+  z-index: 50;
+  border: 1.5px dashed var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  pointer-events: none;
+}
+
+.pick-band.line {
+  height: 0;
+  background: none;
+  transform-origin: 0 0;
+}
+
+/* Annotation panel (PDF-13) */
+.annot-panel {
+  flex: 1;
+  overflow: auto;
+}
+
+.annot-panel ul {
+  list-style: none;
+  margin: 0;
+  padding: 0 6px 12px;
+}
+
+.annot-panel li {
+  border-bottom: 1px solid var(--border);
+  padding: 6px 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.annot-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.annot-head input[type="color"] {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  background: none;
+}
+
+.annot-contents {
+  white-space: pre-wrap;
+  font-size: 0.9em;
+}
+
+.annot-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.annot-actions button {
+  font-size: 0.85em;
+  padding: 1px 6px;
+}
+
+/* Pages panel (PDF-14) */
+.pages-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.pages-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 4px;
+}
+
+/* Signature pad (PDF-15) */
+.signature-modal {
+  min-width: min(720px, 92vw);
+}
+
+.signature-canvas {
+  width: 100%;
+  aspect-ratio: 3 / 1;
+  border: 1px dashed var(--border);
+  border-radius: 4px;
+  background: #fff;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.signature-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.signature-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 6px;
+  background: #fff;
+}
+
+.signature-item img {
+  max-width: 180px;
+  max-height: 60px;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.button-like {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-alt);
+  cursor: pointer;
+}
+
+.modal-check {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+}
+
+.pdf-edit-toolbar input[type="number"] {
+  width: 3.5em;
 }

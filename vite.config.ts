@@ -16,6 +16,11 @@ export default defineConfig({
     // Mermaid, PDF.js and MuPDF are large but loaded lazily, never at startup.
     chunkSizeWarningLimit: 4000,
   },
+  // MuPDF loads its wasm through import.meta.url and top-level await:
+  // serve it as is rather than pre-bundled.
+  optimizeDeps: {
+    exclude: ["mupdf"],
+  },
   worker: {
     format: "es",
   },

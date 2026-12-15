@@ -15,7 +15,7 @@ interface ThumbProps {
   current: boolean;
   /** Changes when page content changes (edits), to re-render. */
   revision: number;
-  onGo: (page: number) => void;
+  onGo: (page: number, e?: React.MouseEvent) => void;
   onDragStart?: (page: number, e: React.DragEvent) => void;
   onDrop?: (page: number, e: React.DragEvent) => void;
   onContextMenu?: (page: number, e: React.MouseEvent) => void;
@@ -86,7 +86,7 @@ function Thumbnail(p: ThumbProps) {
       ref={holder}
       type="button"
       className={`thumb${p.current ? " current" : ""}${p.selected ? " selected" : ""}`}
-      onClick={() => p.onGo(p.page)}
+      onClick={(e) => p.onGo(p.page, e)}
       draggable={!!p.onDragStart}
       onDragStart={(e) => p.onDragStart?.(p.page, e)}
       onDragOver={(e) => p.onDrop && e.preventDefault()}
@@ -106,7 +106,7 @@ export interface ThumbnailListProps {
   currentPage: number;
   rotation: number;
   revision: number;
-  onGo: (page: number) => void;
+  onGo: (page: number, e?: React.MouseEvent) => void;
   selection?: Set<number>;
   onDragStart?: ThumbProps["onDragStart"];
   onDrop?: ThumbProps["onDrop"];
