@@ -1,0 +1,450 @@
+@import "katex/dist/katex.min.css";
+
+.md-tab {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.md-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-alt);
+  font-size: 12px;
+  flex-wrap: wrap;
+}
+
+.md-toolbar input[type="range"] {
+  width: 110px;
+  vertical-align: middle;
+}
+
+.md-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.toc {
+  width: 240px;
+  flex: none;
+  overflow: auto;
+  border-right: 1px solid var(--border);
+  padding: 8px 12px;
+  font-size: 13px;
+}
+
+.toc h2 {
+  font-size: 12px;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+  margin: 4px 0 8px;
+}
+
+.toc ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.toc li button {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.md-scroller {
+  flex: 1;
+  overflow: auto;
+  min-width: 0;
+}
+
+.findbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.findbar input[type="search"] {
+  width: 200px;
+}
+
+.find-count {
+  min-width: 80px;
+  color: var(--fg-muted);
+}
+
+.find-case {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+::highlight(liseuse-find) {
+  background-color: #ffe08a;
+  color: #000;
+}
+
+::highlight(liseuse-find-current) {
+  background-color: #ff9632;
+  color: #000;
+}
+
+/* Rendered document */
+.markdown-body {
+  margin: 0 auto;
+  padding: 24px 32px 64px;
+  font-family: var(--font-doc);
+  font-size: 100%;
+  line-height: 1.6;
+  word-wrap: break-word;
+}
+
+.markdown-body h1,
+.markdown-body h2 {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 0.3em;
+}
+
+.markdown-body h1,
+.markdown-body h2,
+.markdown-body h3,
+.markdown-body h4 {
+  margin: 1.4em 0 0.6em;
+  line-height: 1.25;
+  scroll-margin-top: 12px;
+}
+
+.markdown-body a {
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.markdown-body code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  background: var(--code-bg);
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+}
+
+.markdown-body pre code {
+  background: none;
+  padding: 0;
+}
+
+.markdown-body pre {
+  margin: 0;
+  padding: 12px 14px;
+  overflow: auto;
+  border-radius: 6px;
+  background: var(--code-bg);
+  line-height: 1.45;
+}
+
+.markdown-body blockquote {
+  margin: 1em 0;
+  padding: 0 1em;
+  color: var(--fg-muted);
+  border-left: 4px solid var(--border);
+}
+
+.markdown-body img {
+  max-width: 100%;
+}
+
+.markdown-body img.blocked-image {
+  display: inline-block;
+  min-width: 120px;
+  min-height: 24px;
+  border: 1px dashed var(--border);
+  color: var(--fg-muted);
+  font-size: 12px;
+  padding: 4px;
+}
+
+.markdown-body hr {
+  border: none;
+  border-top: 1px solid var(--border);
+}
+
+.markdown-body kbd {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  padding: 0.1em 0.4em;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--bg-alt);
+}
+
+.markdown-body .task-list-item,
+.markdown-body .task-list-container {
+  list-style: none;
+}
+
+.markdown-body .task-list-item input {
+  margin: 0 0.4em 0 -1.4em;
+}
+
+/* Shiki dual themes */
+.markdown-body .shiki,
+.markdown-body .shiki span {
+  color: var(--shiki-light);
+  background-color: var(--shiki-light-bg);
+}
+
+:root[data-theme="dark"] .markdown-body .shiki,
+:root[data-theme="dark"] .markdown-body .shiki span {
+  color: var(--shiki-dark);
+  background-color: var(--shiki-dark-bg);
+}
+
+.markdown-body .shiki span {
+  background-color: transparent;
+}
+
+/* Blocks with a hover toolbar */
+.code-block,
+.table-wrap {
+  position: relative;
+  margin: 1em 0;
+}
+
+.block-tools {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.15s;
+  z-index: 3;
+}
+
+.code-block:hover .block-tools,
+.table-wrap:hover .block-tools,
+.block-tools:focus-within {
+  opacity: 1;
+}
+
+.block-tools button {
+  font-size: 11px;
+  padding: 1px 6px;
+}
+
+/* Tables (MD-02): horizontal scroll inside the wrapper, sticky header */
+.table-wrap {
+  overflow: auto;
+  max-height: 80vh;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.markdown-body table {
+  border-collapse: separate;
+  border-spacing: 0;
+  min-width: 100%;
+}
+
+.markdown-body th,
+.markdown-body td {
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.markdown-body td {
+  white-space: normal;
+  min-width: 6ch;
+}
+
+.markdown-body thead th {
+  position: sticky;
+  top: 0;
+  background: var(--bg-alt);
+  z-index: 2;
+}
+
+.markdown-body th.sortable {
+  cursor: pointer;
+  user-select: none;
+}
+
+.markdown-body th[aria-sort="ascending"]::after {
+  content: " ▲";
+  font-size: 0.7em;
+}
+
+.markdown-body th[aria-sort="descending"]::after {
+  content: " ▼";
+  font-size: 0.7em;
+}
+
+.markdown-body tbody tr:nth-child(2n) {
+  background: var(--bg-alt);
+}
+
+/* Front matter */
+.frontmatter {
+  margin-bottom: 1.5em;
+  font-size: 0.9em;
+}
+
+.frontmatter summary {
+  cursor: pointer;
+  color: var(--fg-muted);
+}
+
+.frontmatter .table-wrap {
+  max-height: none;
+}
+
+.frontmatter th {
+  text-align: left;
+  background: var(--bg-alt);
+}
+
+/* GitHub alerts (MD-06) */
+.markdown-alert {
+  margin: 1em 0;
+  padding: 0.5em 1em;
+  border-left: 4px solid var(--alert);
+  border-radius: 0 4px 4px 0;
+  background: color-mix(in srgb, var(--alert) 8%, transparent);
+}
+
+.markdown-alert-title {
+  font-weight: 600;
+  color: var(--alert);
+  margin: 0.2em 0;
+}
+
+.markdown-alert-note {
+  --alert: #0969da;
+}
+
+.markdown-alert-tip {
+  --alert: #1a7f37;
+}
+
+.markdown-alert-important {
+  --alert: #8250df;
+}
+
+.markdown-alert-warning {
+  --alert: #9a6700;
+}
+
+.markdown-alert-caution {
+  --alert: #cf222e;
+}
+
+:root[data-theme="dark"] .markdown-alert-note {
+  --alert: #4493f8;
+}
+
+:root[data-theme="dark"] .markdown-alert-tip {
+  --alert: #3fb950;
+}
+
+:root[data-theme="dark"] .markdown-alert-important {
+  --alert: #ab7df8;
+}
+
+:root[data-theme="dark"] .markdown-alert-warning {
+  --alert: #d29922;
+}
+
+:root[data-theme="dark"] .markdown-alert-caution {
+  --alert: #f85149;
+}
+
+/* Maths and diagrams */
+.markdown-body .katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 4px 0;
+}
+
+.mermaid-diagram {
+  margin: 1em 0;
+  text-align: center;
+  overflow-x: auto;
+}
+
+.mermaid-diagram svg {
+  max-width: 100%;
+  height: auto;
+}
+
+.mermaid-error {
+  color: var(--danger);
+  font-family: var(--font-mono);
+  text-align: left;
+  white-space: pre-wrap;
+}
+
+.footnotes {
+  font-size: 0.9em;
+  color: var(--fg-muted);
+}
+
+/* MD-14: print only the rendered document */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .print-target .markdown-body,
+  .print-target .markdown-body * {
+    visibility: visible;
+  }
+  .document:not([hidden]) .md-toolbar,
+  .toc,
+  .block-tools {
+    display: none !important;
+  }
+  .content,
+  .document,
+  .md-tab,
+  .md-body,
+  .md-scroller {
+    position: static !important;
+    overflow: visible !important;
+    height: auto !important;
+    display: block !important;
+  }
+  .markdown-body {
+    max-width: none !important;
+    padding: 0;
+    font-size: 11pt !important;
+  }
+  .table-wrap {
+    max-height: none;
+    overflow: visible;
+  }
+  .markdown-body thead th {
+    position: static;
+  }
+  .markdown-body pre {
+    white-space: pre-wrap;
+  }
+  .markdown-body h1,
+  .markdown-body h2,
+  .markdown-body h3 {
+    break-after: avoid;
+  }
+  .markdown-body pre,
+  .markdown-body table,
+  .mermaid-diagram,
+  .katex-display {
+    break-inside: avoid;
+  }
+}
