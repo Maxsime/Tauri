@@ -1,0 +1,10 @@
+dist
+node_modules
+public/pdfjs
+src-tauri/target
+src-tauri/gen
+tests/fixtures
+docs
+CLAUDE.md
+.claude
+package-lock.json

@@ -50,4 +50,11 @@ Plan d'implémentation : `docs/PLAN.md`, rédigé par /demarrer. Tests manuels :
 
 ## Commandes
 
-À compléter en P0, une ligne par commande : dev, build, lint, format, tests front, tests Rust.
+- Dev : `npm run dev` (Vite + fenêtre Tauri).
+- Build : `npm run build` (installateur NSIS dans `src-tauri/target/release/bundle/nsis`). Faire `cargo clean --manifest-path src-tauri/Cargo.toml` avant si le disque est juste.
+- Lint : `npm run lint` (ESLint sans avertissement + tsc) ; Rust : `npm run lint:rust` (clippy -D warnings + rustfmt --check).
+- Format : `npm run format` ; Rust : `cargo fmt --manifest-path src-tauri/Cargo.toml`.
+- Tests front : `npm test` (Vitest).
+- Tests Rust : `npm run test:rust`.
+- Tout vérifier : `npm run check`.
+- Cargo n'est pas toujours dans le PATH de Git Bash : préfixer par `export PATH="$HOME/.cargo/bin:$PATH"`.
