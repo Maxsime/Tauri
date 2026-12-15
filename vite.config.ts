@@ -20,5 +20,7 @@ export default defineConfig({
   test: {
     include: ["tests/unit/**/*.test.ts"],
     environment: "node",
+    // Raw CSS is embedded by the HTML export: keep it in tests.
+    css: true,
   },
 });

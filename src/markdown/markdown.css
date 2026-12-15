@@ -448,3 +448,29 @@
     break-inside: avoid;
   }
 }
+
+/* Edit mode (MD-13): editor left, preview right */
+.md-body.editing .md-editor-pane {
+  flex: 1 1 50%;
+  min-width: 0;
+  border-right: 1px solid var(--border);
+}
+
+.md-body.editing .md-scroller {
+  flex: 1 1 50%;
+}
+
+.md-editor {
+  height: 100%;
+}
+
+button.pressed {
+  background: var(--accent);
+  color: var(--accent-fg);
+  border-color: var(--accent);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}

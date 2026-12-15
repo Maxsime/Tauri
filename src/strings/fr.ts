@@ -64,6 +64,17 @@ export const fr = {
     hideToc: "Masquer la table des matières",
     mermaidError: "Diagramme Mermaid invalide",
     lossy: "Ce fichier contient des octets invalides : l'enregistrer remplacerait ces caractères.",
+    edit: "Éditer (Ctrl+E)",
+    read: "Lecture (Ctrl+E)",
+    exportHtml: "Exporter en HTML",
+    print: "Imprimer (Ctrl+P)",
+    save: "Enregistrer (Ctrl+S)",
+    saveAsTitle: "Enregistrer sous",
+    exportTitle: "Exporter en HTML autonome",
+    exported: (name: string) => `Export HTML écrit : « ${name} ».`,
+    exportFailed: "L'export HTML a échoué.",
+    changedOnDiskDirty:
+      "Le fichier a été modifié sur le disque, mais tu as des modifications non enregistrées : elles sont conservées. Enregistrer écrasera la version du disque.",
     linkUnsupported: (name: string) => `Type de fichier non pris en charge : ${name}`,
   },
   find: {

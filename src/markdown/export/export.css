@@ -1,0 +1,44 @@
+/* Variables and page styles for exported HTML (MD-14), light and dark. */
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --bg-alt: #f5f6f8;
+  --fg: #1f2328;
+  --fg-muted: #636c76;
+  --border: #d5d9df;
+  --accent: #2b5797;
+  --code-bg: #f3f4f6;
+  --danger: #c4314b;
+  --font-doc: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Cascadia Mono", Consolas, "Courier New", monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1e1f22;
+    --bg-alt: #26282c;
+    --fg: #e3e5e8;
+    --fg-muted: #9ba1a9;
+    --border: #3b3f45;
+    --accent: #6ea0e8;
+    --code-bg: #2a2c31;
+  }
+  .markdown-body .shiki,
+  .markdown-body .shiki span {
+    color: var(--shiki-dark) !important;
+    background-color: var(--shiki-dark-bg) !important;
+  }
+  .markdown-body .shiki span {
+    background-color: transparent !important;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.markdown-body {
+  max-width: 90ch;
+}

@@ -28,6 +28,10 @@ function isEditable(t: EventTarget | null): boolean {
   );
 }
 
+function inCodeEditor(t: EventTarget | null): boolean {
+  return t instanceof Element && t.closest(".cm-editor") !== null;
+}
+
 const active = () => tabActions(useTabs.getState().activeId);
 
 async function toggleFullscreen(): Promise<void> {
@@ -49,7 +53,8 @@ const bindings: Record<string, Handler> = {
   },
   "Ctrl+Tab": () => useTabs.getState().cycle(1),
   "Ctrl+Shift+Tab": () => useTabs.getState().cycle(-1),
-  "Ctrl+F": () => active()?.find?.(),
+  // Inside the Markdown editor, CodeMirror has its own search panel.
+  "Ctrl+F": (e) => (inCodeEditor(e.target) ? false : active()?.find?.()),
   "Ctrl+P": () => active()?.print?.(),
   "Ctrl+E": () => active()?.toggleEdit?.(),
   "Ctrl+Z": (e) => (isEditable(e.target) ? false : active()?.undo?.()),
