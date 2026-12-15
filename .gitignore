@@ -1,0 +1,19 @@
+# Dépendances et builds
+node_modules/
+dist/
+coverage/
+src-tauri/target/
+src-tauri/gen/schemas/
+
+# Claude Code : réglages et notes personnels
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Journaux et fichiers système
+*.log
+Thumbs.db
+desktop.ini
+
+# Fichiers générés
+public/pdfjs/
+tests/fixtures/generated/

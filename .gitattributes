@@ -1,0 +1,25 @@
+# Fins de ligne : LF dans le dépôt et dans la copie de travail
+* text=auto eol=lf
+
+# Scripts Windows en CRLF
+*.ps1 text eol=crlf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Fixtures de test conservées octet pour octet (encodages, CRLF)
+tests/fixtures/** -text
+
+# Binaires
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.icns binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.wasm binary
+*.zip binary
