@@ -13,6 +13,8 @@ export default defineConfig({
   build: {
     target: "es2023",
     sourcemap: false,
+    // Mermaid, PDF.js and MuPDF are large but loaded lazily, never at startup.
+    chunkSizeWarningLimit: 4000,
   },
   worker: {
     format: "es",

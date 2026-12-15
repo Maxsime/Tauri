@@ -304,7 +304,82 @@ textarea {
   padding: 0 4px;
 }
 
+/* Modal prompt */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 35%);
+  display: grid;
+  place-items: center;
+  z-index: 100;
+}
+
+.modal {
+  background: var(--bg);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px 20px;
+  min-width: 360px;
+  max-width: min(640px, 90vw);
+  box-shadow: 0 10px 40px rgb(0 0 0 / 30%);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.modal h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.modal p {
+  margin: 0;
+  color: var(--fg-muted);
+}
+
+.modal input,
+.modal textarea {
+  font: inherit;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-alt);
+  color: var(--fg);
+}
+
+.modal-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+button.primary {
+  background: var(--accent);
+  color: var(--accent-fg);
+  border-color: var(--accent);
+}
+
+/* PDF-05: while a PDF prints, only its rendered pages are shown. */
+#pdf-print {
+  display: none;
+}
+
 @media print {
+  html.pdf-printing body > *:not(#pdf-print) {
+    display: none !important;
+  }
+  html.pdf-printing #pdf-print,
+  html.pdf-printing #pdf-print * {
+    display: block;
+    visibility: visible !important;
+  }
+  #pdf-print img {
+    width: 100%;
+    height: auto;
+    page-break-after: always;
+    break-after: page;
+  }
   .tabbar,
   .statusbar,
   .toasts {

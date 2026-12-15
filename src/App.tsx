@@ -13,6 +13,7 @@ import { StatusBar } from "./shell/StatusBar";
 import { Toasts } from "./shell/Toasts";
 import { Welcome } from "./shell/Welcome";
 import { DocumentHost } from "./shell/DocumentHost";
+import { PromptHost } from "./shell/Prompt";
 import { fr } from "./strings/fr";
 
 async function bootstrap(): Promise<void> {
@@ -77,6 +78,7 @@ export function App() {
       </main>
       <StatusBar />
       <Toasts />
+      <PromptHost />
     </div>
   );
 }

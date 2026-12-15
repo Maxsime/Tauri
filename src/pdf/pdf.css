@@ -1,0 +1,173 @@
+.pdf-tab {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.pdf-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-alt);
+}
+
+.pdf-toolbar .group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.pdf-toolbar .page-input {
+  width: 3.5em;
+  text-align: right;
+}
+
+.pdf-toolbar .sep {
+  width: 1px;
+  align-self: stretch;
+  background: var(--border);
+  margin: 0 2px;
+}
+
+.pdf-body {
+  position: relative;
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.pdf-sidebar {
+  width: 190px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--border);
+  background: var(--bg-alt);
+  min-height: 0;
+}
+
+.pdf-sidebar-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+}
+
+.pdf-sidebar-tabs button {
+  flex: 1;
+}
+
+.pdf-sidebar-tabs button[aria-selected="true"] {
+  background: var(--bg);
+  font-weight: 600;
+}
+
+.thumbs {
+  flex: 1;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 0 16px;
+}
+
+.thumb {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border: 2px solid transparent;
+  border-radius: 4px;
+  background: none;
+  min-height: 80px;
+  min-width: 128px;
+}
+
+.thumb canvas {
+  /* Placeholder size until rendered (inline style then wins). */
+  width: 120px;
+  height: 170px;
+  background: #fff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 30%);
+}
+
+.thumb span {
+  font-size: 0.8em;
+  color: var(--fg-muted);
+}
+
+.thumb.current {
+  border-color: var(--accent);
+}
+
+.thumb.selected {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.thumb.drop-before {
+  box-shadow: 0 -3px 0 var(--accent);
+}
+
+.outline {
+  list-style: none;
+  margin: 0;
+  padding: 4px 8px 16px 12px;
+  overflow: auto;
+  flex: 1;
+}
+
+.outline ul {
+  list-style: none;
+  padding-left: 12px;
+}
+
+.outline button.link {
+  border: none;
+  background: none;
+  padding: 2px 0;
+  text-align: left;
+  color: var(--fg);
+  cursor: pointer;
+}
+
+.outline button.link:hover {
+  text-decoration: underline;
+}
+
+.pad {
+  padding: 8px;
+}
+
+/* PDFViewer requires an absolutely positioned scroll container. */
+.pdf-container {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  background: var(--bg-alt);
+  outline: none;
+}
+
+.pdf-sidebar + .pdf-container {
+  left: 190px;
+}
+
+.pdf-body .overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.pdf-container .pdfViewer .page {
+  box-shadow: 0 1px 4px rgb(0 0 0 / 30%);
+  border: none;
+  margin: 8px auto;
+}
+
+html[data-theme="dark"] .pdf-container {
+  background: #18191b;
+}

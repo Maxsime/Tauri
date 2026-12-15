@@ -11,7 +11,7 @@ export interface Settings {
   /** MD-09: reading width in characters. */
   readingWidth: number;
   pdfScrollMode: "vertical" | "wrapped" | "page";
-  pdfSpread: "none" | "odd";
+  pdfSpread: "none" | "odd" | "even";
 }
 
 const DEFAULTS: Settings = {
