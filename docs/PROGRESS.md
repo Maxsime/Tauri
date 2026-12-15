@@ -4,15 +4,15 @@
 
 | Phase | Intitulé | État | Tag |
 |---|---|---|---|
-| P0 | Squelette, coquille, I/O Rust | à faire | |
-| P1 | Lecture Markdown | à faire | |
-| P2 | Édition et export Markdown | à faire | |
-| P3 | Lecture PDF | à faire | |
-| P4 | Éditeurs PDF.js, formulaires, enregistrement | à faire | |
-| P5 | Intégration de MuPDF.js | à faire | |
-| P6 | Gestion des pages | à faire | |
-| P7 | Signature, caviardage, retouche | à faire | |
-| P8 | Packaging et documentation | à faire | |
+| P0 | Squelette, coquille, I/O Rust | à valider | |
+| P1 | Lecture Markdown | à valider | |
+| P2 | Édition et export Markdown | à valider | |
+| P3 | Lecture PDF | à valider | |
+| P4 | Éditeurs PDF.js, formulaires, enregistrement | à valider | |
+| P5 | Intégration de MuPDF.js | à valider | |
+| P6 | Gestion des pages | à valider | |
+| P7 | Signature, caviardage, retouche | à valider | |
+| P8 | Packaging et documentation | à valider | |
 
 États possibles : à faire, en cours, à valider (en attente de mes tests), terminée.
 
@@ -26,13 +26,28 @@ Une ligne par décision : date, décision, raison. Toute adaptation de la SPEC p
 - 2026-12-15 : gestion des pages (PDF-14) par MuPDF ; `extractPages` de PDF.js 6 ne couvre ni rotation ni page blanche. Réévaluation au début de P6.
 - 2026-12-15 : dépendances hors Stack acceptées : `js-yaml` (via `@mdit/plugin-frontmatter`), `tempfile` (dev-dependency Rust).
 - 2026-12-15 : profil Cargo `dev` avec `debug = 0`, faute d'espace disque (4,6 Go libres sur C:).
+- 2026-12-15 : rendu Markdown progressif (parties de 40 000 caractères coupées aux titres de premier niveau) ; sur un fichier dense de 1 Mo, DOMPurify seul prend environ 0,5 s dans Chromium. Premier écran en 0,2 à 0,4 s, rendu complet en 1,5 à 2,5 s (`bench.html`, serveur Vite).
+- 2026-12-15 : `dev.html` lance l'interface dans un navigateur avec un backend Tauri simulé (`@tauri-apps/api/mocks`), pour vérifier l'interface sans la coquille native. Non inclus dans le build.
+- 2026-12-15 : pages réorganisées par MuPDF, confirmé à P6 : `extractPages` de PDF.js ne fait ni rotation ni page blanche.
+- 2026-12-15 : MuPDF dans un worker sans état : chaque opération ouvre les octets, applique, enregistre (incrémental si possible) et libère tout. Annuler s'appuie sur une pile de 30 instantanés d'octets (PDF-25).
+- 2026-12-15 : le worker MuPDF importe `mupdf` dynamiquement : avec un import statique, l'attente de premier niveau du module fait perdre les premiers messages.
+- 2026-12-15 : enregistrement par défaut incrémental (`saveDocument` de PDF.js ou `saveToBuffer("incremental")` de MuPDF) ; réécriture complète `garbage=compact,compress` pour l'option d'Enregistrer sous, l'aplatissement, le caviardage et la retouche.
+- 2026-12-15 : retouche de texte écrite avec l'une des 14 polices standard en WinAnsi ; les caractères hors WinAnsi deviennent « ? ».
+- 2026-12-15 : impression PDF par rendu des pages en images à 150 ppp, valeurs de formulaires et annotations comprises.
 
 ## Dette et problèmes connus
 
 Une ligne par point : exigence concernée, description, gravité.
+
+- PDF-13 : le panneau Annotations lit le document enregistré en mémoire ; les annotations PDF.js en cours d'édition n'y apparaissent qu'après Enregistrer ou une opération MuPDF. Mineure.
+- PDF-10 : le surlignage libre de PDF.js est écrit comme annotation Ink (comportement de PDF.js). Mineure.
+- PDF-17 : retouche limitée aux polices standard et à l'encodage WinAnsi. Mineure, assumée par la SPEC (rendu approché).
+- PDF-05 : impression en images, donc texte non vectoriel sur papier. Mineure.
+- APP-03, APP-07, PKG-01 : comportements natifs (instance unique, surveillance, installateur) vérifiables seulement dans l'appli installée.
 
 ## Journal
 
 Une ligne par session : date, phase, fait, reste. Garder les dix dernières lignes et résumer les plus anciennes en une seule.
 
 - 2026-12-15, démarrage : prérequis vérifiés, bibliothèques vérifiées, PLAN.md rédigé et validé, dépôt initialisé. Reste : P0.
+- 2026-12-15, P0 à P8 : toutes les phases implémentées sur demande (« fait toute les phases ») ; 29 tests Vitest et 13 tests Rust au vert, interface PDF vérifiée dans un navigateur avec backend simulé. Reste : checklists manuelles de TESTS.md dans l'appli installée.
