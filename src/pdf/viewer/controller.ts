@@ -6,6 +6,7 @@ import type {
   PDFViewer,
 } from "pdfjs-dist/web/pdf_viewer.mjs";
 import { loadViewer, pdfjsLib, PDF_ASSETS } from "./pdfjs";
+import { hasByteRange } from "./sigscan";
 
 export interface PdfViewState {
   page?: number;
@@ -30,6 +31,9 @@ export interface ControllerEvents {
   /** Resolves with the password, or null to cancel. */
   askPassword: (retry: boolean) => Promise<string | null>;
   onExternalLink: (url: string) => void;
+  /** Unsaved PDF.js changes (form values, editors) appeared or were cleared. */
+  onModified: (modified: boolean) => void;
+  onEditorMode: (mode: number) => void;
 }
 
 export class PasswordCancelled extends Error {
@@ -50,12 +54,16 @@ export class PdfController {
   readonly findController: PDFFindController;
   readonly viewer: PDFViewer;
   pdf: PDFDocumentProxy | null = null;
+  /** Bytes of the loaded document (PDF.js takes ownership of its own copy). */
+  bytes: Uint8Array | null = null;
   private task: PDFDocumentLoadingTask | null = null;
   private listeners: Listener[] = [];
   private lastQuery = "";
   private lastCase = false;
   private destroyed = false;
   private abort = new AbortController();
+  private resizeObserver: ResizeObserver;
+  editorMode = 0;
 
   static async create(
     container: HTMLDivElement,
@@ -91,6 +99,9 @@ export class PdfController {
       imageResourcesPath: PDF_ASSETS.imageResourcesPath,
       enablePrintAutoRotate: true,
       enableAutoLinking: true,
+      // Required by the highlight editor (named colours, PDF.js defaults).
+      annotationEditorHighlightColors:
+        "yellow=#FFFF98,green=#53FFBC,blue=#80EBFF,pink=#FFCBE6,red=#FF4F5F",
     });
     this.linkService.setViewer(this.viewer);
 
@@ -102,6 +113,10 @@ export class PdfController {
       this.events.onViewChange();
     });
     this.on("rotationchanging", () => this.events.onViewChange());
+    this.on("annotationeditormodechanged", (e: { mode: number }) => {
+      this.editorMode = e.mode;
+      this.events.onEditorMode(e.mode);
+    });
     this.on("updatefindmatchescount", (e: { matchesCount: FindState }) =>
       this.events.onFind(e.matchesCount),
     );
@@ -124,6 +139,21 @@ export class PdfController {
       },
       { capture: true, signal: this.abort.signal },
     );
+    // Keep fitted zoom levels fitted when the container size changes
+    // (window resize, sidebar toggled), as the PDF.js application does.
+    // Deferred to the next frame: resizing inside the observer callback
+    // would trigger a "ResizeObserver loop" error.
+    let frame = 0;
+    this.resizeObserver = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const v = this.viewer.currentScaleValue;
+        if (this.pdf && (v === "auto" || v === "page-width" || v === "page-fit")) {
+          this.viewer.currentScaleValue = v;
+        }
+      });
+    });
+    this.resizeObserver.observe(container);
     container.addEventListener("scroll", () => this.events.onViewChange(), {
       passive: true,
       signal: this.abort.signal,
@@ -137,8 +167,10 @@ export class PdfController {
 
   /** Loads `data` (ownership transferred to PDF.js) and restores `view`. */
   async open(data: Uint8Array, view?: PdfViewState): Promise<void> {
+    this.bytes = data;
     const task = pdfjsLib.getDocument({
-      data,
+      // A copy: the worker detaches the buffer it receives.
+      data: data.slice(),
       cMapUrl: PDF_ASSETS.cMapUrl,
       cMapPacked: true,
       standardFontDataUrl: PDF_ASSETS.standardFontDataUrl,
@@ -181,6 +213,14 @@ export class PdfController {
     this.viewer.setDocument(pdf);
     this.linkService.setDocument(pdf, null);
     if (previous) await previous.loadingTask.destroy();
+    // Typed as `null` in the declarations although they are callbacks.
+    const storage = pdf.annotationStorage as unknown as {
+      onSetModified: (() => void) | null;
+      onResetModified: (() => void) | null;
+    };
+    storage.onSetModified = () => this.events.onModified(true);
+    storage.onResetModified = () => this.events.onModified(false);
+    this.events.onModified(false);
     await pagesInit;
     this.restoreView(view);
     this.events.onPage(this.viewer.currentPageNumber, this.viewer.pagesCount);
@@ -268,9 +308,74 @@ export class PdfController {
     this.eventBus.dispatch("findbarclose", { source: this });
   }
 
+  /** Reloads new bytes in place, keeping page, zoom and position (PDF-24). */
+  async reload(data: Uint8Array): Promise<void> {
+    const view = this.getViewState();
+    const mode = this.editorMode;
+    await this.open(data, view);
+    if (mode > 0) this.setEditorMode(mode);
+  }
+
+  setEditorMode(mode: number): void {
+    this.viewer.annotationEditorMode = { mode };
+  }
+
+  setEditorParam(type: number, value: unknown): void {
+    this.eventBus.dispatch("switchannotationeditorparams", { source: this, type, value });
+  }
+
+  /** Image editor: opens the image picker and places it in the page centre. */
+  addImage(): void {
+    this.setEditorMode(pdfjsLib.AnnotationEditorType.STAMP);
+    this.setEditorParam(pdfjsLib.AnnotationEditorParamsType.CREATE, undefined);
+  }
+
+  editingAction(name: "undo" | "redo" | "delete" | "selectAll"): void {
+    this.eventBus.dispatch("editingaction", { source: this, name });
+  }
+
+  /**
+   * Leaves the current editing tool so that drawings and text boxes in
+   * progress are committed to the annotation storage.
+   */
+  async commitEditors(): Promise<void> {
+    if (this.editorMode <= 0) return;
+    const changed = new Promise<void>((resolve) => {
+      const done = () => {
+        this.eventBus.off("annotationeditormodechanged", done);
+        resolve();
+      };
+      this.eventBus.on("annotationeditormodechanged", done);
+      setTimeout(done, 1000);
+    });
+    this.setEditorMode(pdfjsLib.AnnotationEditorType.NONE);
+    await changed;
+  }
+
+  /** PDF.js serialisation of form values and editors (incremental update). */
+  async serialize(): Promise<Uint8Array> {
+    if (!this.pdf) throw new Error("no document");
+    await this.commitEditors();
+    return this.pdf.saveDocument();
+  }
+
+  /** Detects digital signatures (PDF-23): signed signature fields. */
+  async isSigned(): Promise<boolean> {
+    const fields = await this.pdf?.getFieldObjects();
+    if (fields) {
+      for (const list of fields.values()) {
+        for (const f of list as Array<{ type?: string; value?: unknown }>) {
+          if (f.type === "signature" && f.value) return true;
+        }
+      }
+    }
+    return this.bytes ? hasByteRange(this.bytes) : false;
+  }
+
   async destroy(): Promise<void> {
     this.destroyed = true;
     this.abort.abort();
+    this.resizeObserver.disconnect();
     for (const [name, fn] of this.listeners) this.eventBus.off(name, fn);
     this.listeners = [];
     this.viewer.setDocument(null as unknown as PDFDocumentProxy);

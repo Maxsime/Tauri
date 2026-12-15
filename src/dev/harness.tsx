@@ -40,6 +40,9 @@ mockIPC(
         };
       }
       case "write_file":
+        // Raw body: the path travels in a header the mock does not see.
+        if (payload instanceof Uint8Array) written.set("last", payload);
+        return null;
       case "write_text":
         console.info("[harness] write", cmd, args);
         return null;

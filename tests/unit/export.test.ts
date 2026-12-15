@@ -28,3 +28,12 @@ describe("standalone HTML export (MD-14)", () => {
     expect(out).not.toContain("@import");
   });
 });
+
+describe("signature detection (PDF-23)", () => {
+  it("finds a /ByteRange signature dictionary in raw bytes", async () => {
+    const { hasByteRange } = await import("../../src/pdf/viewer/sigscan");
+    const enc = new TextEncoder();
+    expect(hasByteRange(enc.encode("<< /Type /Sig /ByteRange [0 1 2 3] >>"))).toBe(true);
+    expect(hasByteRange(enc.encode("<< /Type /Annot /Subtype /Ink >>"))).toBe(false);
+  });
+});

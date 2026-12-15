@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import "./pdf.css";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { readFile } from "../io/fs";
+import { save as saveDialog } from "@tauri-apps/plugin-dialog";
+import { onFileChanged, readFile, unwatchFile, watchFile, writeFile } from "../io/fs";
+import { baseName, samePath } from "../io/paths";
 import { reportError } from "../io/errors";
 import { useSettings } from "../store/settings";
 import { useTabs, type Tab } from "../store/tabs";
@@ -14,6 +16,7 @@ import { PasswordCancelled, PdfController, type PdfViewState } from "./viewer/co
 import { printPdf } from "./viewer/print";
 import { Outline, ThumbnailList } from "./viewer/Sidebar";
 import { PdfToolbar } from "./viewer/Toolbar";
+import { EditToolbar } from "./viewer/EditToolbar";
 
 const SCROLL_MODES = { vertical: 0, wrapped: 2, page: 3 } as const;
 const SPREAD_MODES = { none: 0, odd: 1, even: 2 } as const;
@@ -35,6 +38,19 @@ export default function PdfTab({ tab, active }: { tab: Tab; active: boolean }) {
   const [matchCase, setMatchCase] = useState(false);
   const [found, setFound] = useState({ current: 0, total: 0 });
   const [failed, setFailed] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [editorMode, setEditorMode] = useState(0);
+  const dirtyRef = useRef(false);
+  const signedWarned = useRef(false);
+
+  const markDirty = useCallback(
+    (v: boolean) => {
+      dirtyRef.current = v;
+      setDirty(v);
+      useTabs.getState().setDirty(tab.id, v);
+    },
+    [tab.id],
+  );
 
   const saveView = useCallback(() => {
     const c = ctrl.current;
@@ -81,6 +97,8 @@ export default function PdfTab({ tab, active }: { tab: Tab; active: boolean }) {
             onExternalLink: (url) => {
               openUrl(url).catch((e: unknown) => reportError(e));
             },
+            onModified: (m) => markDirty(m),
+            onEditorMode: (m) => setEditorMode(m),
           },
           0,
         );
@@ -102,6 +120,10 @@ export default function PdfTab({ tab, active }: { tab: Tab; active: boolean }) {
         setModes({ scroll: c.viewer.scrollMode, spread: c.viewer.spreadMode });
         useTabs.getState().setStatus(tab.id, { encoding: fr.status.pdf });
         setReady(c);
+        if (!signedWarned.current && (await c.isSigned())) {
+          signedWarned.current = true;
+          useToasts.getState().push({ kind: "warning", text: fr.pdf.signed });
+        }
       } catch (e) {
         if (disposed) return;
         setFailed(true);
@@ -151,9 +173,77 @@ export default function PdfTab({ tab, active }: { tab: Tab; active: boolean }) {
     }
   }, []);
 
+  // External changes: reload unless there are unsaved edits (APP-07).
+  useEffect(() => {
+    if (!ready) return;
+    watchFile(tab.path).catch((e: unknown) => reportError(e));
+    const un = onFileChanged((p) => {
+      if (!samePath(p, tab.path)) return;
+      if (dirtyRef.current) {
+        useToasts.getState().push({ kind: "warning", text: fr.pdf.changedOnDiskDirty });
+        return;
+      }
+      void (async () => {
+        try {
+          await ready.reload(await readFile(tab.path));
+          useToasts.getState().push({ kind: "info", text: fr.pdf.reloaded(tab.title) });
+        } catch (e) {
+          reportError(e, fr.pdf.loadFailed(tab.title));
+        }
+      })();
+    });
+    return () => {
+      unwatchFile(tab.path).catch((e: unknown) => reportError(e));
+      void un.then((f) => f());
+    };
+  }, [ready, tab.path, tab.title]);
+
+  /** PDF-21: PDF.js writes an incremental update; the view is then reloaded. */
+  const writeTo = useCallback(
+    async (path: string): Promise<boolean> => {
+      const c = ctrl.current;
+      if (!c?.pdf) return false;
+      try {
+        const bytes = await c.serialize();
+        await writeFile(path, bytes);
+        await c.reload(bytes);
+        markDirty(false);
+        useToasts.getState().push({ kind: "info", text: fr.pdf.saved(baseName(path)) });
+        return true;
+      } catch (e) {
+        reportError(e, fr.pdf.saveFailed(baseName(path)));
+        return false;
+      }
+    },
+    [markDirty],
+  );
+
+  const save = useCallback(() => writeTo(tab.path), [writeTo, tab.path]);
+
+  const saveAs = useCallback(async (): Promise<boolean> => {
+    try {
+      const target = await saveDialog({
+        title: fr.pdf.saveAsTitle,
+        defaultPath: tab.path,
+        filters: [{ name: fr.dialogs.filterPdf, extensions: ["pdf"] }],
+      });
+      if (!target) return false;
+      const ok = await writeTo(target);
+      if (ok && !samePath(target, tab.path)) useTabs.getState().rename(tab.id, target);
+      return ok;
+    } catch (e) {
+      reportError(e);
+      return false;
+    }
+  }, [writeTo, tab.id, tab.path]);
+
   useEffect(
     () =>
       registerTabActions(tab.id, {
+        save,
+        saveAs,
+        undo: () => ctrl.current?.editingAction("undo"),
+        redo: () => ctrl.current?.editingAction("redo"),
         find: () => {
           setFindOpen(true);
           setFindKey((k) => k + 1);
@@ -164,7 +254,7 @@ export default function PdfTab({ tab, active }: { tab: Tab; active: boolean }) {
         zoomReset: () => ctrl.current?.setScale("page-width"),
         dispose: () => void ctrl.current?.destroy(),
       }),
-    [tab.id, print],
+    [tab.id, print, save, saveAs],
   );
 
   return (
@@ -218,6 +308,9 @@ export default function PdfTab({ tab, active }: { tab: Tab; active: boolean }) {
           />
         )}
       </PdfToolbar>
+      {ready && (
+        <EditToolbar ctrl={ready} mode={editorMode} dirty={dirty} onSave={() => void save()} />
+      )}
       <div className="pdf-body">
         {sidebar && ready?.pdf && (
           <aside className="pdf-sidebar">
