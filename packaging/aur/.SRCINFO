@@ -1,6 +1,6 @@
 pkgbase = liseuse-bin
 	pkgdesc = Lecteur et éditeur Markdown, lecteur, annotateur et éditeur PDF
-	pkgver = 0.1.0
+	pkgver = 0.1.1
 	pkgrel = 1
 	url = https://github.com/Maxsime/Tauri
 	arch = x86_64
@@ -10,7 +10,7 @@ pkgbase = liseuse-bin
 	depends = hicolor-icon-theme
 	provides = liseuse
 	conflicts = liseuse
-	source = https://github.com/Maxsime/Tauri/releases/download/v0.1.0/Liseuse_0.1.0_amd64.deb
+	source = https://github.com/Maxsime/Tauri/releases/download/v0.1.1/Liseuse_0.1.1_amd64.deb
 	sha256sums = SKIP
 
 pkgname = liseuse-bin

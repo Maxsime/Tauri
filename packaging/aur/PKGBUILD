@@ -1,7 +1,7 @@
 # Maintainer: Maxime <62945762+Maxsime@users.noreply.github.com>
 # Repackages the .deb built by the GitHub release workflow.
 pkgname=liseuse-bin
-pkgver=0.1.0
+pkgver=0.1.1
 pkgrel=1
 pkgdesc="Lecteur et éditeur Markdown, lecteur, annotateur et éditeur PDF"
 arch=('x86_64')
