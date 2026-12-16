@@ -17,3 +17,9 @@ desktop.ini
 # Fichiers générés
 public/pdfjs/
 tests/fixtures/generated/
+
+# Secrets locaux
+.env
+.env.*
+*.pem
+*.key
