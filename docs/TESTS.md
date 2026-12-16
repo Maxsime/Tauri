@@ -106,6 +106,13 @@ Fichiers de test : `tests/fixtures/`. Le fichier `tests/fixtures/markdown/demo.m
 - [ ] Préférences (roue dentée) : accent, densité, police et interligne Markdown, pages PDF atténuées ou inversées en thème sombre, nom d'auteur ; réglages conservés après relance.
 - [ ] Thème clair et sombre : barres, menus, panneaux et fenêtres lisibles.
 
+## Sécurité (2026-12-16)
+
+- [ ] Ouvrir tests/fixtures/markdown/piege.md : aucun script exécuté, pas d'iframe ni de formulaire, images distantes bloquées.
+- [ ] Clic sur le lien « déguisé », le lien file:// ou ms-msdt : message « Lien bloqué », rien ne s'ouvre.
+- [ ] Clic sur un lien web normal (Markdown ou PDF) : confirmation avec le domaine, puis ouverture dans le navigateur.
+- [ ] Préférences > Sécurité : décocher la confirmation, les liens web s'ouvrent directement.
+
 ## P8 : packaging
 
 - [ ] Installation par l'installateur NSIS ; « Ouvrir avec » propose Liseuse pour .md, .markdown et .pdf (PKG-01).

@@ -15,6 +15,21 @@ struct OpenFiles {
     paths: Vec<String>,
 }
 
+/// Whatever a document contains, the webview never leaves the app: any
+/// navigation to another origin (link, redirect, injected script) is refused.
+fn navigation_guard<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R> {
+    tauri::plugin::Builder::new("navigation-guard")
+        .on_navigation(|_, url| is_app_url(url))
+        .build()
+}
+
+fn is_app_url(url: &tauri::Url) -> bool {
+    let host = url.host_str();
+    matches!(url.scheme(), "tauri" | "blob" | "about")
+        || (matches!(url.scheme(), "http" | "https")
+            && (host == Some("tauri.localhost") || (cfg!(dev) && host == Some("localhost"))))
+}
+
 pub fn run() {
     let result = tauri::Builder::default()
         // Must be registered first so a second launch exits before doing any work.
@@ -31,6 +46,7 @@ pub fn run() {
                 }
             }
         }))
+        .plugin(navigation_guard())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .manage(watcher::Watchers::default())
@@ -65,5 +81,26 @@ pub fn run() {
     if let Err(e) = result {
         eprintln!("fatal: {e}");
         std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_app_url;
+
+    fn url(s: &str) -> tauri::Url {
+        tauri::Url::parse(s).unwrap()
+    }
+
+    #[test]
+    fn navigation_stays_inside_the_app() {
+        assert!(is_app_url(&url("http://tauri.localhost/index.html")));
+        assert!(is_app_url(&url("tauri://localhost/")));
+        assert!(is_app_url(&url("about:blank")));
+        assert!(!is_app_url(&url("https://evil.example/")));
+        assert!(!is_app_url(&url("http://tauri.localhost.evil.example/")));
+        assert!(!is_app_url(&url("file:///C:/Windows/System32/calc.exe")));
+        assert!(!is_app_url(&url("ms-msdt:/id%20PCWDiagnostic")));
+        assert!(!is_app_url(&url("javascript:alert(1)")));
     }
 }

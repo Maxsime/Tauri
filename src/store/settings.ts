@@ -33,6 +33,8 @@ export interface Settings {
   /** Default highlight opacity, 0.1…1. */
   highlightOpacity: number;
   highlightRounded: boolean;
+  /** Ask before a link from a document opens in the browser. */
+  confirmExternalLinks: boolean;
 }
 
 export const SETTINGS_DEFAULTS: Settings = {
@@ -52,6 +54,7 @@ export const SETTINGS_DEFAULTS: Settings = {
   annotationAuthor: "",
   highlightOpacity: 0.4,
   highlightRounded: true,
+  confirmExternalLinks: true,
 };
 
 const KEYS = Object.keys(SETTINGS_DEFAULTS) as (keyof Settings)[];

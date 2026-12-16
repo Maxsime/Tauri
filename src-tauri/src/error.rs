@@ -22,6 +22,8 @@ pub enum AppError {
     Watch(String),
     #[error("session error: {0}")]
     Session(String),
+    #[error("file too large: {path} ({size} bytes, limit {limit})")]
+    TooLarge { path: String, size: u64, limit: u64 },
 }
 
 impl AppError {
@@ -43,6 +45,7 @@ impl AppError {
             AppError::InvalidRequest(_) => "invalid_request",
             AppError::Watch(_) => "watch",
             AppError::Session(_) => "session",
+            AppError::TooLarge { .. } => "too_large",
         }
     }
 }

@@ -274,6 +274,17 @@ export const fr = {
     sectionReading: "Lecture Markdown",
     sectionPdf: "PDF",
     sectionAnnotations: "Annotations",
+    sectionSecurity: "Sécurité",
+    confirmLinks: "Confirmer avant d'ouvrir un lien",
+    confirmLinksHint:
+      "Affiche la vraie destination d'un lien trouvé dans un document avant de l'ouvrir dans le navigateur.",
+    securityInfo: [
+      "Les scripts, formulaires et contenus intégrés des fichiers Markdown sont supprimés.",
+      "Le JavaScript, les formulaires XFA et les actions de lancement des PDF ne sont jamais exécutés.",
+      "Seuls les liens web et e-mail peuvent sortir de l'appli ; les autres sont bloqués.",
+      "Les images distantes restent bloquées sauf si tu les autorises.",
+      "Les fichiers trop gros pour être ouverts sans risque sont refusés.",
+    ],
     theme: "Thème",
     themeHint: "Système suit le réglage de Windows.",
     accent: "Couleur d'accent",
@@ -321,8 +332,17 @@ export const fr = {
     light: "Clair",
     dark: "Sombre",
   },
+  security: {
+    linkBlocked: "Lien bloqué : seuls les liens web (http, https) et e-mail s'ouvrent.",
+    confirmLinkTitle: "Ouvrir un lien externe",
+    confirmLink: (host: string, url: string) =>
+      `Ce document veut ouvrir :\n\n${host}\n\n${url.length > 300 ? url.slice(0, 300) + "…" : url}\n\nOuvrir dans le navigateur ?`,
+    openLink: "Ouvrir",
+    cancel: "Annuler",
+  },
   errors: {
     not_found: "Fichier introuvable.",
+    too_large: "Fichier trop volumineux pour être ouvert sans risque.",
     permission_denied:
       "Accès refusé : le fichier est peut-être en lecture seule ou ouvert ailleurs.",
     io: "Erreur de lecture ou d'écriture sur le disque.",

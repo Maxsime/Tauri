@@ -11,14 +11,29 @@ use tauri::{AppHandle, Manager, State};
 /// Paths given on the command line of the first instance.
 pub struct InitialFiles(pub Mutex<Vec<String>>);
 
-fn read_bytes(path: &Path) -> AppResult<Vec<u8>> {
+/// A hostile or broken file must not exhaust memory: PDFs above this size are
+/// refused, and text above `MAX_TEXT_BYTES` (Markdown is parsed in one go).
+pub const MAX_FILE_BYTES: u64 = 512 * 1024 * 1024;
+pub const MAX_TEXT_BYTES: u64 = 32 * 1024 * 1024;
+
+fn read_bytes(path: &Path, limit: u64) -> AppResult<Vec<u8>> {
+    let size = std::fs::metadata(path)
+        .map_err(|e| AppError::io(path, e))?
+        .len();
+    if size > limit {
+        return Err(AppError::TooLarge {
+            path: path.display().to_string(),
+            size,
+            limit,
+        });
+    }
     std::fs::read(path).map_err(|e| AppError::io(path, e))
 }
 
 #[tauri::command]
 pub fn read_file(path: String, allowed: State<'_, AllowedDirs>) -> AppResult<Response> {
     let p = PathBuf::from(&path);
-    let bytes = read_bytes(&p)?;
+    let bytes = read_bytes(&p, MAX_FILE_BYTES)?;
     allowed.allow_parent_of(&p);
     Ok(Response::new(bytes))
 }
@@ -26,7 +41,7 @@ pub fn read_file(path: String, allowed: State<'_, AllowedDirs>) -> AppResult<Res
 #[tauri::command]
 pub fn read_text(path: String, allowed: State<'_, AllowedDirs>) -> AppResult<DecodedText> {
     let p = PathBuf::from(&path);
-    let bytes = read_bytes(&p)?;
+    let bytes = read_bytes(&p, MAX_TEXT_BYTES)?;
     allowed.allow_parent_of(&p);
     Ok(encoding::decode(&bytes))
 }
@@ -155,5 +170,17 @@ mod tests {
         assert!(store_name("session").is_ok());
         assert!(store_name("../x").is_err());
         assert!(store_name("").is_err());
+    }
+
+    #[test]
+    fn oversized_files_are_refused() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("big.md");
+        std::fs::write(&p, vec![b'a'; 2048]).unwrap();
+        assert!(matches!(
+            read_bytes(&p, 1024),
+            Err(AppError::TooLarge { size: 2048, .. })
+        ));
+        assert_eq!(read_bytes(&p, 4096).unwrap().len(), 2048);
     }
 }

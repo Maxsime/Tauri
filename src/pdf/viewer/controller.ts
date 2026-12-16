@@ -140,11 +140,11 @@ export class PdfController {
         const a = (e.target as Element | null)?.closest("a");
         const href = a?.getAttribute("href");
         if (!a || !href || href.startsWith("#")) return;
-        if (/^(https?|mailto):/i.test(href)) {
-          e.preventDefault();
-          e.stopPropagation();
-          this.events.onExternalLink(href);
-        }
+        // Nothing in a PDF may navigate the webview: every other link is
+        // stopped here and checked by the shell before it leaves the app.
+        e.preventDefault();
+        e.stopPropagation();
+        this.events.onExternalLink(href);
       },
       { capture: true, signal: this.abort.signal },
     );

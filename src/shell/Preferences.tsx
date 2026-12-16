@@ -4,7 +4,7 @@ import { useToasts } from "../store/toasts";
 import { fr } from "../strings/fr";
 import { IconButton, Segmented, Slider } from "./ui";
 
-type Section = "appearance" | "reading" | "pdf" | "annotations";
+type Section = "appearance" | "reading" | "pdf" | "annotations" | "security";
 
 const ACCENTS: Array<{ key: Accent; hex: string }> = [
   { key: "blue", hex: "#2f6fde" },
@@ -48,6 +48,7 @@ export function Preferences({ onClose }: { onClose: () => void }) {
     ["reading", p.sectionReading],
     ["pdf", p.sectionPdf],
     ["annotations", p.sectionAnnotations],
+    ["security", p.sectionSecurity],
   ];
 
   return (
@@ -245,6 +246,31 @@ export function Preferences({ onClose }: { onClose: () => void }) {
                     onChange={(e) => s.update({ highlightRounded: e.target.checked })}
                   />
                 </Pref>
+              </>
+            )}
+            {section === "security" && (
+              <>
+                <Pref title={p.confirmLinks} hint={p.confirmLinksHint}>
+                  <input
+                    type="checkbox"
+                    aria-label={p.confirmLinks}
+                    checked={s.confirmExternalLinks}
+                    onChange={(e) => s.update({ confirmExternalLinks: e.target.checked })}
+                  />
+                </Pref>
+                <Pref title={p.remoteImages} hint={p.remoteImagesHint}>
+                  <input
+                    type="checkbox"
+                    aria-label={p.remoteImages}
+                    checked={s.allowRemoteImages}
+                    onChange={(e) => s.update({ allowRemoteImages: e.target.checked })}
+                  />
+                </Pref>
+                <ul className="prefs-info">
+                  {p.securityInfo.map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ul>
               </>
             )}
           </div>

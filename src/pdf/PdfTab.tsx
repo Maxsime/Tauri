@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import "./pdf.css";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import { ask, save as saveDialog } from "@tauri-apps/plugin-dialog";
+import { openExternal } from "../io/external";
 import { onFileChanged, readFile, unwatchFile, watchFile, writeFile } from "../io/fs";
 import { baseName, samePath } from "../io/paths";
 import { reportError } from "../io/errors";
@@ -115,7 +115,7 @@ export default function PdfTab({ tab, active }: { tab: Tab; active: boolean }) {
                 okLabel: fr.pdf.open,
               }),
             onExternalLink: (url) => {
-              openUrl(url).catch((e: unknown) => reportError(e));
+              void openExternal(url);
             },
             onModified: (m) => session.current?.setPdfjsModified(m),
             onEditorMode: (m) => setEditorMode(m),

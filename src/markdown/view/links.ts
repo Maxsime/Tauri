@@ -1,5 +1,4 @@
-import { openUrl } from "@tauri-apps/plugin-opener";
-import { reportError } from "../../io/errors";
+import { openExternal } from "../../io/external";
 import { baseName, kindOf, resolveRelative } from "../../io/paths";
 import { openPaths } from "../../shell/documents";
 import { useToasts } from "../../store/toasts";
@@ -34,8 +33,9 @@ export function handleLinkClick(e: MouseEvent, root: HTMLElement, baseDir: strin
     scrollToAnchor(root, href.slice(1));
     return;
   }
-  if (/^(https?|mailto):/i.test(href)) {
-    openUrl(href).catch((err: unknown) => reportError(err));
+  if (/^[a-z][a-z0-9+.-]*:/i.test(href) && !/^[a-z]:[\\/]/i.test(href)) {
+    // Any scheme (http, mailto, file, ms-…): checked and confirmed first.
+    void openExternal(href);
     return;
   }
   const [pathPart = "", fragment] = href.split("#", 2);
