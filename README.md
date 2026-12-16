@@ -1,6 +1,8 @@
 # Liseuse
 
-Lecteur et éditeur Markdown, lecteur, annotateur et éditeur PDF pour Windows, à onglets, hors ligne. Usage personnel : MuPDF.js est sous licence AGPL, l'appli ne doit pas être distribuée.
+Lecteur et éditeur Markdown, lecteur, annotateur et éditeur PDF pour Windows et Linux, à onglets, hors ligne.
+
+Licence : [AGPL-3.0-or-later](LICENSE), imposée par MuPDF.js. Toute version distribuée doit rester accompagnée de son code source.
 
 ## Installation
 

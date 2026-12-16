@@ -1,0 +1,19 @@
+# Maintainer: Maxime <62945762+Maxsime@users.noreply.github.com>
+# Repackages the .deb built by the GitHub release workflow.
+pkgname=liseuse-bin
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Lecteur et éditeur Markdown, lecteur, annotateur et éditeur PDF"
+arch=('x86_64')
+url="https://github.com/Maxsime/liseuse"
+license=('AGPL-3.0-or-later')
+depends=('webkit2gtk-4.1' 'gtk3' 'hicolor-icon-theme')
+provides=('liseuse')
+conflicts=('liseuse')
+source=("${url}/releases/download/v${pkgver}/Liseuse_${pkgver}_amd64.deb")
+# Run `updpkgsums` once the release asset exists.
+sha256sums=('SKIP')
+
+package() {
+  bsdtar -xf data.tar.gz -C "${pkgdir}"
+}

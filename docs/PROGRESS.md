@@ -36,6 +36,7 @@ Une ligne par décision : date, décision, raison. Toute adaptation de la SPEC p
 - 2026-12-15 : impression PDF par rendu des pages en images à 150 ppp, valeurs de formulaires et annotations comprises.
 - 2026-12-16 : surlignage, soulignement, barré et soulignement ondulé de texte faits par MuPDF avec une apparence dessinée par Liseuse : calés sur les glyphes, translucides (fusion Multiply), coins arrondis, espace entre les lignes, trait sous les jambages. Demande de Maxime : « il ne faut pas que cela soit collé au texte, ça fait bloc ». Le surlignage de texte de PDF.js n'est plus proposé ; le surligneur libre est le dessin PDF.js avec opacité.
 - 2026-12-16 : refonte visuelle (icônes vectorielles maison sans dépendance, barres d'outils regroupées, barre d'annotation séparée avec palette, épaisseur et opacité) et fenêtre Préférences (accent, densité, police et interligne de lecture, pages PDF en thème sombre, auteur des annotations, opacité et forme du surlignage).
+- 2026-12-16 : dépôt public demandé par Maxime. Licence AGPL-3.0-or-later (imposée par MuPDF.js), workflow GitHub Actions qui construit l'installateur Windows, le .deb et l'AppImage sur un tag `v*`, paquet AUR `liseuse-bin` dans packaging/aur. Auteur des commits passé à l'adresse GitHub masquée.
 
 ## Dette et problèmes connus
 

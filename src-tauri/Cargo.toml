@@ -3,6 +3,8 @@ name = "liseuse"
 version = "0.1.0"
 description = "Liseuse : lecteur Markdown, lecteur et éditeur PDF"
 edition = "2021"
+license = "AGPL-3.0-or-later"
+repository = "https://github.com/Maxsime/liseuse"
 publish = false
 
 [lib]
