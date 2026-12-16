@@ -19,6 +19,7 @@ import { useToasts } from "../store/toasts";
 import { fr } from "../strings/fr";
 import { registerTabActions } from "../shell/tabActions";
 import { FindBar } from "../shell/FindBar";
+import { Dropdown, IconButton, Segmented, Slider } from "../shell/ui";
 import { useEffectiveTheme } from "../shell/theme";
 import { useArticle } from "./view/useArticle";
 import {
@@ -69,6 +70,9 @@ export default function MarkdownTab({ tab, active }: { tab: Tab; active: boolean
   }, [text, doc]);
   const allowRemote = useSettings((s) => s.allowRemoteImages);
   const readingWidth = useSettings((s) => s.readingWidth);
+  const mdFont = useSettings((s) => s.mdFont);
+  const mdFontSize = useSettings((s) => s.mdFontSize);
+  const mdLineHeight = useSettings((s) => s.mdLineHeight);
   const updateSettings = useSettings((s) => s.update);
   const theme = useEffectiveTheme();
   const scroller = useRef<HTMLDivElement>(null);
@@ -301,57 +305,92 @@ export default function MarkdownTab({ tab, active }: { tab: Tab; active: boolean
 
   return (
     <div className={`md-tab${active ? " print-target" : ""}`}>
-      <div className="md-toolbar">
-        <button
-          type="button"
-          className={editing ? "pressed" : ""}
-          onClick={() => setEditing((v) => !v)}
-          title={editing ? fr.markdown.read : fr.markdown.edit}
-        >
-          {editing ? fr.markdown.read : fr.markdown.edit}
-        </button>
-        <button
-          type="button"
-          onClick={() => void save()}
-          disabled={!dirty}
-          title={fr.markdown.save}
-        >
-          💾
-        </button>
-        <button type="button" onClick={() => void exportHtml()} title={fr.markdown.exportHtml}>
-          {fr.markdown.exportHtml}
-        </button>
-        <button type="button" onClick={() => window.print()} title={fr.markdown.print}>
-          🖨
-        </button>
-        <button
-          type="button"
-          onClick={() => setShowToc((v) => !v)}
-          title={showToc ? fr.markdown.hideToc : fr.markdown.showToc}
-        >
-          ☰
-        </button>
-        <label>
-          {fr.markdown.width}{" "}
-          <input
-            type="range"
-            min={50}
-            max={160}
-            step={10}
-            value={readingWidth}
-            onChange={(e) => updateSettings({ readingWidth: Number(e.target.value) })}
+      <div className="toolbar md-toolbar" role="toolbar">
+        {!editing && (
+          <IconButton
+            icon="toc"
+            label={showToc ? fr.markdown.hideToc : fr.markdown.showToc}
+            pressed={showToc}
+            onClick={() => setShowToc((v) => !v)}
           />
-        </label>
-        <label>
-          <input
-            type="checkbox"
-            checked={allowRemote}
-            onChange={(e) => updateSettings({ allowRemoteImages: e.target.checked })}
-          />{" "}
-          {fr.markdown.remoteImages} :{" "}
-          {allowRemote ? fr.markdown.remoteAllowed : fr.markdown.remoteBlocked}
-        </label>
+        )}
+        <Segmented
+          label={fr.markdown.edit}
+          value={editing ? "edit" : "read"}
+          onChange={(v) => setEditing(v === "edit")}
+          options={[
+            { value: "read", label: fr.markdown.readShort, icon: "eye" },
+            { value: "edit", label: fr.markdown.editShort, icon: "edit" },
+          ]}
+        />
+        <span className="spacer" />
         {find.open && <FindBar {...find.bar} />}
+        <IconButton icon="search" label={fr.markdown.find} onClick={find.show} />
+        <Dropdown icon="layout" label={fr.markdown.display} align="right">
+          {() => (
+            <>
+              <h3>{fr.prefs.mdFont}</h3>
+              <Segmented
+                label={fr.prefs.mdFont}
+                value={mdFont}
+                onChange={(v) => updateSettings({ mdFont: v })}
+                options={[
+                  { value: "sans", label: fr.prefs.sans },
+                  { value: "serif", label: fr.prefs.serif },
+                ]}
+              />
+              <Slider
+                label={fr.markdown.textSize}
+                value={mdFontSize}
+                min={12}
+                max={24}
+                format={(v) => `${v} px`}
+                onChange={(v) => updateSettings({ mdFontSize: v })}
+              />
+              <Slider
+                label={fr.prefs.mdLineHeight}
+                value={mdLineHeight}
+                min={1.3}
+                max={2.2}
+                step={0.05}
+                format={(v) => v.toFixed(2)}
+                onChange={(v) => updateSettings({ mdLineHeight: v })}
+              />
+              <Slider
+                label={fr.markdown.width}
+                value={readingWidth}
+                min={50}
+                max={160}
+                step={5}
+                format={(v) => `${v} car.`}
+                onChange={(v) => updateSettings({ readingWidth: v })}
+              />
+              <label className="modal-check">
+                <input
+                  type="checkbox"
+                  checked={allowRemote}
+                  onChange={(e) => updateSettings({ allowRemoteImages: e.target.checked })}
+                />
+                {fr.markdown.remoteImages} :{" "}
+                {allowRemote ? fr.markdown.remoteAllowed : fr.markdown.remoteBlocked}
+              </label>
+            </>
+          )}
+        </Dropdown>
+        <IconButton
+          icon="exportFile"
+          label={fr.markdown.exportHtml}
+          onClick={() => void exportHtml()}
+        />
+        <IconButton icon="printer" label={fr.markdown.print} onClick={() => window.print()} />
+        <span className="sep" />
+        <IconButton
+          icon="save"
+          label={fr.markdown.save}
+          disabled={!dirty}
+          primary={dirty}
+          onClick={() => void save()}
+        />
       </div>
       <div className={`md-body${editing ? " editing" : ""}`}>
         {editing && text !== null && (
@@ -374,8 +413,12 @@ export default function MarkdownTab({ tab, active }: { tab: Tab; active: boolean
         <div className="md-scroller" ref={scroller}>
           <article
             ref={article}
-            className="markdown-body"
-            style={{ maxWidth: `${readingWidth}ch`, fontSize: `${zoom}%` }}
+            className={`markdown-body${mdFont === "serif" ? " serif" : ""}`}
+            style={{
+              maxWidth: `${readingWidth}ch`,
+              fontSize: `${(mdFontSize * zoom) / 100}px`,
+              lineHeight: mdLineHeight,
+            }}
             onClick={(e) =>
               article.current && handleLinkClick(e.nativeEvent, article.current, baseDir)
             }

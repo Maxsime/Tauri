@@ -1,5 +1,7 @@
 import { useEffect, useRef } from "react";
 import { fr } from "../strings/fr";
+import { Icon } from "./icons";
+import { IconButton } from "./ui";
 
 export interface FindBarProps {
   query: string;
@@ -23,6 +25,7 @@ export function FindBar(p: FindBarProps) {
   }, [p.focusKey]);
   return (
     <div className="findbar" role="search">
+      <Icon name="search" size={16} />
       <input
         ref={input}
         type="search"
@@ -41,28 +44,16 @@ export function FindBar(p: FindBarProps) {
         }}
       />
       <span className="find-count">{p.query ? fr.find.count(p.current, p.total) : ""}</span>
-      <button
-        type="button"
-        onClick={p.onPrevious}
-        title={fr.find.previous}
-        aria-label={fr.find.previous}
-      >
-        ↑
-      </button>
-      <button type="button" onClick={p.onNext} title={fr.find.next} aria-label={fr.find.next}>
-        ↓
-      </button>
-      <label className="find-case" title={fr.find.matchCase}>
-        <input
-          type="checkbox"
-          checked={p.matchCase}
-          onChange={(e) => p.onMatchCase(e.target.checked)}
-        />
-        Aa
-      </label>
-      <button type="button" onClick={p.onClose} title={fr.find.close} aria-label={fr.find.close}>
-        ×
-      </button>
+      <IconButton icon="chevronUp" label={fr.find.previous} onClick={p.onPrevious} />
+      <IconButton icon="chevronDown" label={fr.find.next} onClick={p.onNext} />
+      <IconButton
+        icon="text"
+        label={fr.find.matchCase}
+        text="Aa"
+        pressed={p.matchCase}
+        onClick={() => p.onMatchCase(!p.matchCase)}
+      />
+      <IconButton icon="close" label={fr.find.close} onClick={p.onClose} />
     </div>
   );
 }

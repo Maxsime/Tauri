@@ -34,6 +34,8 @@ Une ligne par décision : date, décision, raison. Toute adaptation de la SPEC p
 - 2026-12-15 : enregistrement par défaut incrémental (`saveDocument` de PDF.js ou `saveToBuffer("incremental")` de MuPDF) ; réécriture complète `garbage=compact,compress` pour l'option d'Enregistrer sous, l'aplatissement, le caviardage et la retouche.
 - 2026-12-15 : retouche de texte écrite avec l'une des 14 polices standard en WinAnsi ; les caractères hors WinAnsi deviennent « ? ».
 - 2026-12-15 : impression PDF par rendu des pages en images à 150 ppp, valeurs de formulaires et annotations comprises.
+- 2026-12-16 : surlignage, soulignement, barré et soulignement ondulé de texte faits par MuPDF avec une apparence dessinée par Liseuse : calés sur les glyphes, translucides (fusion Multiply), coins arrondis, espace entre les lignes, trait sous les jambages. Demande de Maxime : « il ne faut pas que cela soit collé au texte, ça fait bloc ». Le surlignage de texte de PDF.js n'est plus proposé ; le surligneur libre est le dessin PDF.js avec opacité.
+- 2026-12-16 : refonte visuelle (icônes vectorielles maison sans dépendance, barres d'outils regroupées, barre d'annotation séparée avec palette, épaisseur et opacité) et fenêtre Préférences (accent, densité, police et interligne de lecture, pages PDF en thème sombre, auteur des annotations, opacité et forme du surlignage).
 
 ## Dette et problèmes connus
 
@@ -51,3 +53,4 @@ Une ligne par session : date, phase, fait, reste. Garder les dix dernières lign
 
 - 2026-12-15, démarrage : prérequis vérifiés, bibliothèques vérifiées, PLAN.md rédigé et validé, dépôt initialisé. Reste : P0.
 - 2026-12-15, P0 à P8 : toutes les phases implémentées sur demande (« fait toute les phases ») ; 29 tests Vitest et 13 tests Rust au vert, interface PDF vérifiée dans un navigateur avec backend simulé. Reste : checklists manuelles de TESTS.md dans l'appli installée.
+- 2026-12-16, refonte : interface redessinée, préférences, annotations de texte plus légères ; 32 tests Vitest au vert, vérifié dans le navigateur en clair et en sombre. Reste : retours de Maxime dans l'appli installée.

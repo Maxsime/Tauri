@@ -97,6 +97,15 @@ Fichiers de test : `tests/fixtures/`. Le fichier `tests/fixtures/markdown/demo.m
 - [ ] Caviardage : zones marquées en rouge, puis « Appliquer les caviardages » ; sur `caviardage.pdf`, le numéro de compte disparaît, le fond bleu reste (PDF-16).
 - [ ] Retouche sur `caviardage.pdf` (texte en Times bleu) : police, taille et couleur proches ; un caviardage en attente ailleurs n'est pas appliqué (PDF-17).
 
+## Refonte visuelle (2026-12-16)
+
+- [ ] Barre d'annotation : Surligner, Souligner, Ondulé, Barrer restent actifs ; chaque sélection de texte est annotée au relâchement de la souris, Échap arrête.
+- [ ] Surlignage sur plusieurs lignes : bandes translucides aux bords arrondis, séparées par un espace, texte lisible au travers.
+- [ ] PDF annoté puis rouvert dans Edge ou Acrobat Reader : même aspect, annotations modifiables.
+- [ ] Palette de couleurs, épaisseur et opacité : réglages retenus par outil pendant la session.
+- [ ] Préférences (roue dentée) : accent, densité, police et interligne Markdown, pages PDF atténuées ou inversées en thème sombre, nom d'auteur ; réglages conservés après relance.
+- [ ] Thème clair et sombre : barres, menus, panneaux et fenêtres lisibles.
+
 ## P8 : packaging
 
 - [ ] Installation par l'installateur NSIS ; « Ouvrir avec » propose Liseuse pour .md, .markdown et .pdf (PKG-01).

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { IconButton } from "../../shell/ui";
 import { fr } from "../../strings/fr";
 import { reportError } from "../../io/errors";
 import { prompt } from "../../shell/Prompt";
@@ -62,6 +63,7 @@ export function AnnotationsPanel({
             <div className="annot-head">
               <input
                 type="color"
+                className="annot-color"
                 aria-label={fr.pdf.color}
                 value={toHex(a.color)}
                 onChange={(e) => {
@@ -73,7 +75,7 @@ export function AnnotationsPanel({
                 }}
               />
               <strong>{fr.pdf.annotationType[a.type] ?? a.type}</strong>
-              <span className="muted">{fr.pdf.pageOf(a.page + 1)}</span>
+              <span className="annot-page">{fr.pdf.pageOf(a.page + 1)}</span>
             </div>
             {a.contents && <div className="annot-contents">{a.contents}</div>}
             {(a.author || a.modified) && (
@@ -84,14 +86,15 @@ export function AnnotationsPanel({
               </div>
             )}
             <div className="annot-actions">
-              <button
-                type="button"
+              <IconButton
+                icon="eye"
+                label={fr.pdf.goTo}
+                text={fr.pdf.goTo}
                 onClick={() => ctrl.scrollToPoint(a.page, a.rect[0], a.rect[3])}
-              >
-                {fr.pdf.goTo}
-              </button>
-              <button
-                type="button"
+              />
+              <IconButton
+                icon="edit"
+                label={fr.pdf.edit}
                 onClick={() =>
                   void prompt({
                     title: fr.pdf.editTitle,
@@ -106,19 +109,16 @@ export function AnnotationsPanel({
                     );
                   })
                 }
-              >
-                {fr.pdf.edit}
-              </button>
-              <button
-                type="button"
+              />
+              <IconButton
+                icon="trash"
+                label={fr.pdf.delete}
                 onClick={() =>
                   void run(
                     async (b, pw) => (await mupdf("deleteAnnotation", b, a.page, a.ref, pw)).bytes,
                   )
                 }
-              >
-                {fr.pdf.delete}
-              </button>
+              />
             </div>
           </li>
         ))}

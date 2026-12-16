@@ -6,22 +6,6 @@
   height: 100%;
 }
 
-.md-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 4px 10px;
-  border-bottom: 1px solid var(--border);
-  background: var(--bg-alt);
-  font-size: 12px;
-  flex-wrap: wrap;
-}
-
-.md-toolbar input[type="range"] {
-  width: 110px;
-  vertical-align: middle;
-}
-
 .md-body {
   display: flex;
   flex: 1;
@@ -29,19 +13,22 @@
 }
 
 .toc {
-  width: 240px;
+  width: 250px;
   flex: none;
   overflow: auto;
   border-right: 1px solid var(--border);
-  padding: 8px 12px;
+  background: var(--bg-alt);
+  padding: 12px 10px;
   font-size: 13px;
 }
 
 .toc h2 {
-  font-size: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--fg-muted);
-  margin: 4px 0 8px;
+  margin: 2px 8px 8px;
 }
 
 .toc ul {
@@ -53,6 +40,11 @@
 .toc li button {
   display: block;
   width: 100%;
+  border-radius: var(--radius-sm);
+  padding: 4px 8px;
+  min-height: 0;
+  text-align: left;
+  color: var(--fg);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -64,46 +56,44 @@
   min-width: 0;
 }
 
-.findbar {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin-left: auto;
-}
-
-.findbar input[type="search"] {
-  width: 200px;
-}
-
-.find-count {
-  min-width: 80px;
-  color: var(--fg-muted);
-}
-
-.find-case {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-}
-
+/* Find hits: translucent so the text stays readable, never a solid block. */
 ::highlight(liseuse-find) {
-  background-color: #ffe08a;
-  color: #000;
+  background-color: rgb(252 196 25 / 38%);
 }
 
 ::highlight(liseuse-find-current) {
-  background-color: #ff9632;
-  color: #000;
+  background-color: rgb(255 146 43 / 62%);
 }
 
 /* Rendered document */
 .markdown-body {
   margin: 0 auto;
-  padding: 24px 32px 64px;
+  padding: 36px 40px 80px;
   font-family: var(--font-doc);
   font-size: 100%;
   line-height: 1.6;
   word-wrap: break-word;
+}
+
+.markdown-body.serif {
+  font-family: var(--font-serif);
+}
+
+/* <mark> in documents: a soft marker stroke with room around the text. */
+.markdown-body mark {
+  background: linear-gradient(
+    to bottom,
+    transparent 12%,
+    rgb(252 196 25 / 40%) 12%,
+    rgb(252 196 25 / 40%) 92%,
+    transparent 92%
+  );
+  color: inherit;
+  padding: 0 0.15em;
+  margin: 0 -0.05em;
+  border-radius: 0.3em;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
 }
 
 .markdown-body h1,
@@ -462,15 +452,4 @@
 
 .md-editor {
   height: 100%;
-}
-
-button.pressed {
-  background: var(--accent);
-  color: var(--accent-fg);
-  border-color: var(--accent);
-}
-
-button:disabled {
-  opacity: 0.45;
-  cursor: default;
 }

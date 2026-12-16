@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { IconButton } from "../../shell/ui";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { ask, open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
 import { fr } from "../../strings/fr";
@@ -119,24 +120,12 @@ export function PagesPanel({
   return (
     <div className="pages-panel">
       <div className="pages-actions">
-        <button type="button" title={fr.pdf.rotatePagesLeft} onClick={() => rotate(-90)}>
-          ⟲
-        </button>
-        <button type="button" title={fr.pdf.rotatePagesRight} onClick={() => rotate(90)}>
-          ⟳
-        </button>
-        <button type="button" title={fr.pdf.deletePages} onClick={() => void remove()}>
-          🗑
-        </button>
-        <button type="button" title={fr.pdf.insertBlank} onClick={insertBlank}>
-          ＋
-        </button>
-        <button type="button" title={fr.pdf.merge} onClick={() => void merge()}>
-          ⧉
-        </button>
-        <button type="button" title={fr.pdf.extract} onClick={() => void extract()}>
-          ⇪
-        </button>
+        <IconButton icon="rotateLeft" label={fr.pdf.rotatePagesLeft} onClick={() => rotate(-90)} />
+        <IconButton icon="rotateRight" label={fr.pdf.rotatePagesRight} onClick={() => rotate(90)} />
+        <IconButton icon="trash" label={fr.pdf.deletePages} onClick={() => void remove()} />
+        <IconButton icon="plus" label={fr.pdf.insertBlank} onClick={insertBlank} />
+        <IconButton icon="pages" label={fr.pdf.merge} onClick={() => void merge()} />
+        <IconButton icon="exportFile" label={fr.pdf.extract} onClick={() => void extract()} />
       </div>
       <p className="muted small pad">{fr.pdf.pagesHint}</p>
       <ThumbnailList

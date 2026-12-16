@@ -16,8 +16,8 @@ import { PasswordCancelled, PdfController, type PdfViewState } from "./viewer/co
 import { printPdf } from "./viewer/print";
 import { Outline, ThumbnailList } from "./viewer/Sidebar";
 import { PdfToolbar } from "./viewer/Toolbar";
-import { EditToolbar } from "./viewer/EditToolbar";
-import { MupdfTools } from "./viewer/MupdfTools";
+import { AnnotateBar } from "./viewer/AnnotateBar";
+import { Icon, type IconName } from "../shell/icons";
 import { PdfSession, type SessionState } from "./session";
 import { acquireMupdf, mupdf } from "./mupdf/client";
 import { AnnotationsPanel } from "./panels/AnnotationsPanel";
@@ -41,7 +41,11 @@ export default function PdfTab({ tab, active }: { tab: Tab; active: boolean }) {
   const [scale, setScale] = useState(100);
   const [rotation, setRotation] = useState(0);
   const [modes, setModes] = useState({ scroll: 0, spread: 0 });
-  const [sidebar, setSidebar] = useState<SidebarView | null>("thumbs");
+  const [sidebar, setSidebar] = useState<SidebarView | null>(() =>
+    useSettings.getState().pdfSidebar ? "thumbs" : null,
+  );
+  const [lastSidebar, setLastSidebar] = useState<SidebarView>("thumbs");
+  const [annotateOpen, setAnnotateOpen] = useState(() => useSettings.getState().pdfAnnotateBar);
   const [findOpen, setFindOpen] = useState(false);
   const [findKey, setFindKey] = useState(0);
   const [query, setQuery] = useState("");
@@ -305,8 +309,8 @@ export default function PdfTab({ tab, active }: { tab: Tab; active: boolean }) {
         pages={pages}
         scale={scale}
         modes={modes}
-        sidebar={sidebar === null ? null : "thumbs"}
-        onSidebar={(v) => setSidebar(v === null ? null : "thumbs")}
+        sidebarOpen={sidebar !== null}
+        onToggleSidebar={() => setSidebar((v) => (v === null ? lastSidebar : null))}
         onPage={(n) => ready?.goToPage(n)}
         onZoomIn={() => ready?.zoomIn()}
         onZoomOut={() => ready?.zoomOut()}
@@ -324,6 +328,21 @@ export default function PdfTab({ tab, active }: { tab: Tab; active: boolean }) {
           setModes((s) => ({ ...s, spread: m }));
         }}
         onPrint={() => void print()}
+        onFind={() => {
+          setFindOpen(true);
+          setFindKey((k) => k + 1);
+        }}
+        annotateOpen={annotateOpen}
+        onToggleAnnotate={() => {
+          if (annotateOpen) ready?.setEditorMode(0);
+          setAnnotateOpen((v) => !v);
+        }}
+        canUndo={state.canUndo}
+        canRedo={state.canRedo}
+        onUndo={() => void sess?.undo().catch((e: unknown) => reportError(e))}
+        onRedo={() => void sess?.redo().catch((e: unknown) => reportError(e))}
+        dirty={state.dirty}
+        onSave={() => void save()}
       >
         {findOpen && (
           <FindBar
@@ -349,26 +368,14 @@ export default function PdfTab({ tab, active }: { tab: Tab; active: boolean }) {
           />
         )}
       </PdfToolbar>
-      {ready && sess && (
-        <EditToolbar
+      {annotateOpen && ready && sess && containerEl && (
+        <AnnotateBar
           ctrl={ready}
-          mode={editorMode}
-          dirty={state.dirty}
-          canUndo={state.canUndo}
-          canRedo={state.canRedo}
-          onUndo={() => void sess.undo().catch((e: unknown) => reportError(e))}
-          onRedo={() => void sess.redo().catch((e: unknown) => reportError(e))}
-          onSave={() => void save()}
-        >
-          {containerEl && (
-            <MupdfTools
-              ctrl={ready}
-              session={sess}
-              container={containerEl}
-              confirmRewrite={confirmRewrite}
-            />
-          )}
-        </EditToolbar>
+          session={sess}
+          container={containerEl}
+          editorMode={editorMode}
+          confirmRewrite={confirmRewrite}
+        />
       )}
       <div className="pdf-body">
         {sidebar && ready?.pdf && sess && (
@@ -376,22 +383,37 @@ export default function PdfTab({ tab, active }: { tab: Tab; active: boolean }) {
             <div className="pdf-sidebar-tabs" role="tablist">
               {(
                 [
-                  ["thumbs", fr.pdf.thumbnails],
-                  ["outline", fr.pdf.outline],
-                  ["annotations", fr.pdf.annotations],
-                  ["pages", fr.pdf.pages],
-                ] as const
-              ).map(([key, label]) => (
+                  ["thumbs", fr.pdf.thumbnails, "thumbnails"],
+                  ["outline", fr.pdf.outline, "bookmark"],
+                  ["annotations", fr.pdf.annotations, "annotations"],
+                  ["pages", fr.pdf.pages, "pages"],
+                ] as const satisfies ReadonlyArray<readonly [SidebarView, string, IconName]>
+              ).map(([key, label, icon]) => (
                 <button
                   key={key}
                   type="button"
                   role="tab"
+                  title={label}
+                  aria-label={label}
                   aria-selected={sidebar === key}
-                  onClick={() => setSidebar(key)}
+                  onClick={() => {
+                    setSidebar(key);
+                    setLastSidebar(key);
+                  }}
                 >
-                  {label}
+                  <Icon name={icon} size={17} />
                 </button>
               ))}
+            </div>
+            <div className="pdf-sidebar-title">
+              {
+                {
+                  thumbs: fr.pdf.thumbnails,
+                  outline: fr.pdf.outline,
+                  annotations: fr.pdf.annotations,
+                  pages: fr.pdf.pages,
+                }[sidebar]
+              }
             </div>
             {sidebar === "thumbs" && (
               <ThumbnailList
