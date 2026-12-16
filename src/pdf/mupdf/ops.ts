@@ -12,13 +12,30 @@ export type Rgb = [number, number, number];
 
 export type ShapeKind = "Square" | "Circle" | "Line" | "Arrow";
 export type MarkupKind = "Underline" | "StrikeOut" | "Highlight";
+export type TextMarkupKind = MarkupKind | "Squiggly";
 
-export type NewAnnotation =
+/** PDF-12: markup on a text selection, drawn with Liseuse's own appearance. */
+export interface TextMarkup {
+  kind: TextMarkupKind;
+  author?: string;
+  page: number;
+  /** Selection rectangles, PDF space; snapped to the glyphs they cover. */
+  rects: PdfRect[];
+  color: Rgb;
+  /** 0…1; highlights are also multiplied with the page, never opaque. */
+  opacity: number;
+  /** Rounded highlight ends (default true). */
+  rounded?: boolean;
+  contents?: string;
+}
+
+export type NewAnnotation = (
   | { kind: MarkupKind; page: number; quads: PdfRect[]; color: Rgb; contents?: string }
   | { kind: "Square" | "Circle"; page: number; rect: PdfRect; color: Rgb; width: number }
   | { kind: "Line" | "Arrow"; page: number; from: Point; to: Point; color: Rgb; width: number }
   | { kind: "Text"; page: number; at: Point; color: Rgb; contents: string }
-  | { kind: "Redact"; page: number; rect: PdfRect };
+  | { kind: "Redact"; page: number; rect: PdfRect }
+) & { author?: string };
 
 export interface AnnotationInfo {
   page: number;
@@ -44,7 +61,9 @@ export interface OpResult {
   incremental: boolean;
 }
 
-const AUTHOR = "Liseuse";
+const DEFAULT_AUTHOR = "Liseuse";
+/** Marks annotations whose appearance Liseuse draws itself. */
+const STYLE_KEY = "LiseuseStyle";
 const IGNORED = new Set(["Widget", "Link", "Popup"]);
 
 // ---------------------------------------------------------------------------
@@ -187,7 +206,7 @@ export function addAnnotation(
       const f = toFitz(page);
       const type = spec.kind === "Arrow" ? "Line" : spec.kind;
       const a = page.createAnnotation(type);
-      a.setAuthor(AUTHOR);
+      a.setAuthor(spec.author || DEFAULT_AUTHOR);
       a.setModificationDate(new Date());
       switch (spec.kind) {
         case "Underline":
@@ -229,6 +248,231 @@ export function addAnnotation(
   });
 }
 
+// ---------------------------------------------------------------------------
+// Text markup with a softer look: snapped to glyphs, gaps between lines,
+// rounded translucent highlights, underlines clear of the descenders.
+
+/** One horizontal run of selected glyphs, PDF space. */
+interface Run {
+  x0: number;
+  x1: number;
+  /** Baseline. */
+  base: number;
+  size: number;
+}
+
+/** Vertical extent of the stored quad, in font sizes from the baseline. */
+const QUAD_BELOW = 0.24;
+const QUAD_ABOVE = 0.8;
+
+function insideAny(rects: PdfRect[], [x, y]: Point): boolean {
+  const t = 1;
+  return rects.some((r) => x >= r[0] - t && x <= r[2] + t && y >= r[1] - t && y <= r[3] + t);
+}
+
+/** Selected glyph runs; falls back to the raw rectangles on image-only pages. */
+function selectedRuns(page: mupdf.PDFPage, rects: PdfRect[]): Run[] {
+  const back = invert(page.getTransform() as Mat);
+  const runs: Run[] = [];
+  let cur: Run | null = null;
+  const flush = () => {
+    if (cur && cur.x1 > cur.x0) runs.push(cur);
+    cur = null;
+  };
+  const st = page.toStructuredText("preserve-whitespace");
+  try {
+    st.walk({
+      beginLine: flush,
+      endLine: flush,
+      onChar: (c, origin, _font, size, quad) => {
+        const pts: Point[] = [0, 2, 4, 6].map((k) => apply(back, [quad[k] ?? 0, quad[k + 1] ?? 0]));
+        const cx = pts.reduce((a, q) => a + q[0], 0) / 4;
+        const cy = pts.reduce((a, q) => a + q[1], 0) / 4;
+        if (!insideAny(rects, [cx, cy])) {
+          flush();
+          return;
+        }
+        const base = apply(back, origin)[1];
+        const xs = pts.map((q) => q[0]);
+        const blank = c.trim() === "";
+        if (!cur || Math.abs(cur.base - base) > size * 0.3) {
+          flush();
+          if (blank) return;
+          cur = { x0: Math.min(...xs), x1: Math.max(...xs), base, size };
+          return;
+        }
+        if (blank) return; // spaces never extend a run's ends
+        cur.x0 = Math.min(cur.x0, ...xs);
+        cur.x1 = Math.max(cur.x1, ...xs);
+        cur.size = Math.max(cur.size, size);
+      },
+    });
+  } finally {
+    st.destroy();
+  }
+  flush();
+  if (runs.length > 0) return runs;
+  return rects.map((r) => {
+    const size = (r[3] - r[1]) / (QUAD_BELOW + QUAD_ABOVE);
+    return { x0: r[0], x1: r[2], base: r[1] + QUAD_BELOW * size, size };
+  });
+}
+
+function runQuadPdf(r: Run, kind: TextMarkupKind): PdfRect {
+  const pad = kind === "Highlight" ? r.size * 0.12 : 0;
+  return [r.x0 - pad, r.base - QUAD_BELOW * r.size, r.x1 + pad, r.base + QUAD_ABOVE * r.size];
+}
+
+function runFromQuad(q: PdfRect, kind: TextMarkupKind): Run {
+  const size = (q[3] - q[1]) / (QUAD_BELOW + QUAD_ABOVE);
+  const pad = kind === "Highlight" ? size * 0.12 : 0;
+  return { x0: q[0] + pad, x1: q[2] - pad, base: q[1] + QUAD_BELOW * size, size };
+}
+
+const num = (n: number) => (Math.round(n * 100) / 100).toString();
+
+function roundedRect(x0: number, y0: number, x1: number, y1: number, r: number): string {
+  const k = 0.5523 * r;
+  const p = (...v: number[]) => v.map(num).join(" ");
+  return [
+    `${p(x0 + r, y0)} m`,
+    `${p(x1 - r, y0)} l`,
+    `${p(x1 - r + k, y0, x1, y0 + r - k, x1, y0 + r)} c`,
+    `${p(x1, y1 - r)} l`,
+    `${p(x1, y1 - r + k, x1 - r + k, y1, x1 - r, y1)} c`,
+    `${p(x0 + r, y1)} l`,
+    `${p(x0 + r - k, y1, x0, y1 - r + k, x0, y1 - r)} c`,
+    `${p(x0, y0 + r)} l`,
+    `${p(x0, y0 + r - k, x0 + r - k, y0, x0 + r, y0)} c`,
+    "h",
+  ].join("\n");
+}
+
+function wave(x0: number, x1: number, y: number, amp: number, len: number): string {
+  const parts = [`${num(x0)} ${num(y)} m`];
+  let x = x0;
+  let up = true;
+  while (x < x1) {
+    const nx = Math.min(x + len / 2, x1);
+    const cy = y + (up ? amp : -amp) * 1.3;
+    parts.push(`${num((x + nx) / 2)} ${num(cy)} ${num(nx)} ${num(y)} v`);
+    x = nx;
+    up = !up;
+  }
+  return parts.join("\n");
+}
+
+function markupKind(a: mupdf.PDFAnnotation): TextMarkupKind {
+  const t = a.getType();
+  return t === "Highlight" || t === "Underline" || t === "StrikeOut" || t === "Squiggly"
+    ? t
+    : "Highlight";
+}
+
+function isLiseuseStyled(a: mupdf.PDFAnnotation): boolean {
+  return a.getObject().get(STYLE_KEY).isName();
+}
+
+/** Writes the annotation's appearance stream from its quads, colour, opacity. */
+function drawMarkupAppearance(
+  doc: mupdf.PDFDocument,
+  page: mupdf.PDFPage,
+  a: mupdf.PDFAnnotation,
+): void {
+  const kind = markupKind(a);
+  const obj = a.getObject();
+  const rounded = obj.get(STYLE_KEY).asName() !== "square";
+  const back = invert(page.getTransform() as Mat);
+  const quads = a.getQuadPoints().map((q) => {
+    const pts: Point[] = [0, 2, 4, 6].map((k) => apply(back, [q[k] ?? 0, q[k + 1] ?? 0]));
+    const xs = pts.map((v) => v[0]);
+    const ys = pts.map((v) => v[1]);
+    return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] as PdfRect;
+  });
+  if (quads.length === 0) return;
+  const color = a.getColor();
+  const [r, g, b] = color.length === 3 ? color : [1, 0.9, 0.2];
+  const opacity = a.getOpacity();
+  const rgb = `${num(r ?? 0)} ${num(g ?? 0)} ${num(b ?? 0)}`;
+  const ops: string[] = ["q", "/GS0 gs"];
+  let bbox: PdfRect = [Infinity, Infinity, -Infinity, -Infinity];
+  const grow = (x0: number, y0: number, x1: number, y1: number) => {
+    bbox = [
+      Math.min(bbox[0], x0),
+      Math.min(bbox[1], y0),
+      Math.max(bbox[2], x1),
+      Math.max(bbox[3], y1),
+    ];
+  };
+  if (kind === "Highlight") {
+    ops.push(`${rgb} rg`);
+    for (const q of quads) {
+      const rad = rounded ? Math.min((q[3] - q[1]) * 0.28, (q[2] - q[0]) / 2) : 0;
+      ops.push(roundedRect(q[0], q[1], q[2], q[3], rad));
+      grow(q[0], q[1], q[2], q[3]);
+    }
+    ops.push("f");
+  } else {
+    ops.push(`${rgb} RG`, "1 J", "1 j");
+    for (const q of quads) {
+      const run = runFromQuad(q, kind);
+      const w = Math.max(0.6, run.size * 0.065);
+      ops.push(`${num(w)} w`);
+      if (kind === "Squiggly") {
+        const y = run.base - run.size * 0.17;
+        const amp = run.size * 0.05;
+        ops.push(wave(run.x0, run.x1, y, amp, run.size * 0.32), "S");
+        grow(run.x0 - w, y - amp * 2 - w, run.x1 + w, y + amp * 2 + w);
+      } else {
+        const y = kind === "Underline" ? run.base - run.size * 0.14 : run.base + run.size * 0.3;
+        ops.push(`${num(run.x0)} ${num(y)} m`, `${num(run.x1)} ${num(y)} l`, "S");
+        grow(run.x0 - w, y - w, run.x1 + w, y + w);
+      }
+    }
+  }
+  ops.push("Q");
+  const gs = doc.newDictionary();
+  gs.put("Type", doc.newName("ExtGState"));
+  gs.put("ca", opacity);
+  gs.put("CA", opacity);
+  if (kind === "Highlight") gs.put("BM", doc.newName("Multiply"));
+  const ext = doc.newDictionary();
+  ext.put("GS0", gs);
+  const res = doc.newDictionary();
+  res.put("ExtGState", ext);
+  // Content, BBox and Rect all in PDF user space, with an identity form matrix,
+  // so viewers map the form onto the Rect without any scaling.
+  a.setAppearance(null, null, [1, 0, 0, 1, 0, 0], bbox, res, ops.join("\n"));
+  const rect = doc.newArray();
+  for (const v of bbox) rect.push(v);
+  obj.put("Rect", rect);
+}
+
+/** PDF-12: highlight, underline, strike-out or squiggly on selected text. */
+export function addTextMarkup(
+  bytes: Uint8Array,
+  spec: TextMarkup,
+  password?: string,
+): OpResult & { ref: number } {
+  return withDoc(bytes, password, (doc) => {
+    const ref = withPage(doc, spec.page, (page) => {
+      const runs = selectedRuns(page, spec.rects);
+      const a = page.createAnnotation(spec.kind);
+      a.setAuthor(spec.author || DEFAULT_AUTHOR);
+      a.setModificationDate(new Date());
+      a.setColor(spec.color);
+      a.setOpacity(Math.min(1, Math.max(0.05, spec.opacity)));
+      a.setQuadPoints(runs.map((r) => quadFromRect(page, runQuadPdf(r, spec.kind))));
+      if (spec.contents) a.setContents(spec.contents);
+      a.getObject().put(STYLE_KEY, doc.newName(spec.rounded === false ? "square" : "round"));
+      a.update();
+      drawMarkupAppearance(doc, page, a);
+      return refOf(a);
+    });
+    return { ...save(doc), ref };
+  });
+}
+
 export function updateAnnotation(
   bytes: Uint8Array,
   page: number,
@@ -243,6 +487,7 @@ export function updateAnnotation(
       if (changes.color) a.setColor(changes.color);
       a.setModificationDate(new Date());
       a.update();
+      if (isLiseuseStyled(a)) drawMarkupAppearance(doc, p, a);
     });
     return save(doc);
   });
@@ -373,7 +618,7 @@ export function addImageStamp(
     try {
       const ref = withPage(doc, page, (p) => {
         const a = p.createAnnotation("Stamp");
-        a.setAuthor(AUTHOR);
+        a.setAuthor(DEFAULT_AUTHOR);
         a.setModificationDate(new Date());
         a.setRect(rectToFitz(p, rect));
         a.setStampImage(image);

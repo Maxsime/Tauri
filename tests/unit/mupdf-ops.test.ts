@@ -35,6 +35,114 @@ function startsWith(a: Uint8Array, prefix: Uint8Array): boolean {
   return true;
 }
 
+/** RGB of the page at a PDF-space point, rendered at 2×. */
+function pixelAt(bytes: Uint8Array, x: number, y: number, page = 0): [number, number, number] {
+  const doc = new mupdf.PDFDocument(bytes);
+  try {
+    const p = doc.loadPage(page);
+    const pix = p.toPixmap([2, 0, 0, 2, 0, 0], mupdf.ColorSpace.DeviceRGB, false, true);
+    const h = p.getBounds()[3] ?? 0;
+    const px = Math.round(x * 2);
+    const py = Math.round((h - y) * 2);
+    const n = pix.getNumberOfComponents();
+    const i = py * pix.getStride() + px * n;
+    const d = pix.getPixels();
+    const rgb: [number, number, number] = [d[i] ?? 0, d[i + 1] ?? 0, d[i + 2] ?? 0];
+    pix.destroy();
+    p.destroy();
+    return rgb;
+  } finally {
+    doc.destroy();
+  }
+}
+
+function appearanceOf(bytes: Uint8Array, ref: number): string {
+  const doc = new mupdf.PDFDocument(bytes);
+  try {
+    const p = doc.loadPage(0);
+    const a = p.getAnnotations().find((x) => x.getObject().asIndirect() === ref);
+    const s = a?.getObject().get("AP").get("N").readStream().asString() ?? "";
+    p.destroy();
+    return s;
+  } finally {
+    doc.destroy();
+  }
+}
+
+describe("Text markup appearance (PDF-12)", () => {
+  const yellow: [number, number, number] = [1, 0.9, 0.2];
+  // "Montant : 12 345,67 EUR", Helvetica 12 pt, baseline 710, from x = 56.
+  const line: [number, number, number, number] = [50, 704, 220, 724];
+
+  it("draws a translucent, rounded highlight with gaps above and below", () => {
+    const r = ops.addTextMarkup(fixture("caviardage.pdf"), {
+      kind: "Highlight",
+      page: 0,
+      rects: [line],
+      color: yellow,
+      opacity: 0.4,
+    });
+    expect(r.incremental).toBe(true);
+    const ap = appearanceOf(r.bytes, r.ref);
+    expect(ap).toContain("/GS0 gs");
+    expect(ap).toMatch(/ c\n/); // rounded corners
+    // Below the baseline, inside the band: tinted, not opaque.
+    const inside = pixelAt(r.bytes, 62, 708);
+    expect(inside[0]).toBeGreaterThan(230);
+    expect(inside[2]).toBeLessThan(200);
+    expect(inside[2]).toBeGreaterThan(140);
+    // Clear of the text: the band stops short of the line box.
+    expect(pixelAt(r.bytes, 120, 721.5)[2]).toBeGreaterThan(245);
+    expect(pixelAt(r.bytes, 120, 705.5)[2]).toBeGreaterThan(245);
+    // The corner is rounded off.
+    expect(pixelAt(r.bytes, 54.8, 707.3)[2]).toBeGreaterThan(245);
+    expect(ops.listAnnotations(r.bytes).map((a) => a.type)).toEqual(["Highlight"]);
+  });
+
+  it("keeps its look through colour changes and later operations", () => {
+    const r = ops.addTextMarkup(fixture("caviardage.pdf"), {
+      kind: "Highlight",
+      page: 0,
+      rects: [line],
+      color: yellow,
+      opacity: 0.4,
+    });
+    const recoloured = ops.updateAnnotation(r.bytes, 0, r.ref, { color: [0.4, 0.8, 1] }).bytes;
+    const more = ops.addAnnotation(recoloured, {
+      kind: "Square",
+      page: 0,
+      rect: [300, 300, 400, 400],
+      color: [1, 0, 0],
+      width: 2,
+    }).bytes;
+    const ap = appearanceOf(more, r.ref);
+    expect(ap).toContain("/GS0 gs");
+    expect(ap).toContain("0.4 0.8 1 rg");
+  });
+
+  it("underlines below the descenders and squiggles", () => {
+    const u = ops.addTextMarkup(fixture("caviardage.pdf"), {
+      kind: "Underline",
+      page: 0,
+      rects: [line],
+      color: [0, 0, 1],
+      opacity: 1,
+    });
+    const under = pixelAt(u.bytes, 100, 708.3);
+    expect(under[2]).toBeGreaterThan(under[0] + 100);
+    expect(pixelAt(u.bytes, 100, 705.5)[0]).toBeGreaterThan(245);
+    const s = ops.addTextMarkup(fixture("caviardage.pdf"), {
+      kind: "Squiggly",
+      page: 0,
+      rects: [line],
+      color: [0, 0, 1],
+      opacity: 1,
+    });
+    expect(appearanceOf(s.bytes, s.ref)).toMatch(/ v\n/);
+    expect(ops.listAnnotations(s.bytes).map((a) => a.type)).toEqual(["Squiggly"]);
+  });
+});
+
 describe("MuPDF annotations (PDF-12, PDF-13, PDF-20, PDF-21)", () => {
   it("adds every annotation kind incrementally, lists, edits and deletes", () => {
     const original = fixture("texte-12p.pdf");
