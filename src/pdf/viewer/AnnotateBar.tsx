@@ -123,6 +123,8 @@ export function AnnotateBar({
   const settings = useSettings();
   const [tool, setTool] = useState<ToolId>("select");
   const [styles, setStyles] = useState(() => defaults(useSettings.getState().highlightOpacity));
+  // Armed tools read the style when they act, not when they were armed.
+  const stylesRef = useRef(styles);
   const [signature, setSignature] = useState(false);
   const abort = useRef<AbortController | null>(null);
   const author = settings.annotationAuthor.trim() || undefined;
@@ -144,7 +146,7 @@ export function AnnotateBar({
   /** Applies a text markup tool to the current selection, if any. */
   const applyMarkup = async (t: ToolId): Promise<boolean> => {
     const kind = MARKUP[t];
-    const st = styles[t];
+    const st = stylesRef.current[t];
     if (!kind || !st) return false;
     const byPage = selectionRects(ctrl);
     if (byPage.size === 0) return false;
@@ -187,7 +189,8 @@ export function AnnotateBar({
   const updateStyle = (patch: Partial<Style>) => {
     const t = shown;
     const next = { ...(styles[t] ?? { color: "#000000", size: 2, opacity: 1 }), ...patch };
-    setStyles((s) => ({ ...s, [t]: next }));
+    stylesRef.current = { ...stylesRef.current, [t]: next };
+    setStyles(stylesRef.current);
     if (PDFJS_MODE[t] !== undefined) pdfjsParams(t, next);
   };
 
@@ -259,7 +262,7 @@ export function AnnotateBar({
         const picked = await pickOnPage(ctrl, container, shape, ac.signal);
         if (!picked) break;
         const { page, a, b } = picked;
-        const st = styles[t];
+        const st = stylesRef.current[t];
         const rgb = hexToRgb(st?.color ?? "#e03131");
         const width = st?.size ?? 2;
         try {
