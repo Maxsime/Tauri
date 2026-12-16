@@ -103,6 +103,8 @@
   min-height: 80px;
   min-width: 134px;
   scroll-margin: 10px;
+  /* In the scrolling column a thumbnail never shrinks below its page. */
+  flex: none;
 }
 
 .thumb:hover:not(:disabled) {
@@ -119,6 +121,7 @@
   outline: 2px solid transparent;
   outline-offset: 2px;
   transition: outline-color 0.12s;
+  flex: none;
 }
 
 .thumb span {
