@@ -1,3 +1,14 @@
+/* pdf_viewer.css sets `:root { color-scheme: light dark }`, which follows
+   Windows instead of the app theme: native fields and PDF.js light-dark()
+   colours turned dark in the light theme. The app theme wins here. */
+html:root {
+  color-scheme: light;
+}
+
+html:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
 /* Theme tokens (APP-05). Components use only these variables. */
 :root {
   color-scheme: light;
@@ -226,6 +237,7 @@ button.pressed {
 }
 
 select,
+input:not([type]),
 input[type="text"],
 input[type="number"],
 input[type="search"],

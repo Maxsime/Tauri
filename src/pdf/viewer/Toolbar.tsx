@@ -49,6 +49,8 @@ export function PdfToolbar(p: PdfToolbarProps) {
           onClick={() => p.onPage(Math.max(1, p.page - 1))}
         />
         <input
+          type="text"
+          inputMode="numeric"
           className="page-input"
           aria-label={fr.pdf.pageInput}
           value={draft ?? String(p.page)}
