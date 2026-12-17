@@ -76,13 +76,28 @@ export function installShortcuts(): () => void {
     e.preventDefault();
     e.stopPropagation();
   };
-  // Ctrl+wheel zooms the document, never the whole webview.
+  // Ctrl+wheel and touchpad pinch (which WebView2 reports as Ctrl+wheel with
+  // small deltas) zoom the document, never the whole webview. Deltas are
+  // gathered and applied once per frame, around the pointer.
+  let pending = 1;
+  let frame = 0;
+  let at: [number, number] = [0, 0];
   const onWheel = (e: WheelEvent) => {
     if (!e.ctrlKey) return;
     e.preventDefault();
-    const a = active();
-    if (e.deltaY < 0) a?.zoomIn?.();
-    else if (e.deltaY > 0) a?.zoomOut?.();
+    const px = e.deltaMode === 1 ? e.deltaY * 33 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
+    pending *= Math.min(1.25, Math.max(0.8, Math.exp(-px * 0.01)));
+    at = [e.clientX, e.clientY];
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      const factor = pending;
+      pending = 1;
+      const a = active();
+      if (a?.zoomBy) a.zoomBy(factor, at[0], at[1]);
+      else if (factor > 1) a?.zoomIn?.();
+      else if (factor < 1) a?.zoomOut?.();
+    });
   };
   window.addEventListener("keydown", onKey, { capture: true });
   window.addEventListener("wheel", onWheel, { passive: false });

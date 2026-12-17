@@ -309,6 +309,7 @@ export default function PdfTab({ tab, active }: { tab: Tab; active: boolean }) {
         print: () => void print(),
         zoomIn: () => ctrl.current?.zoomIn(),
         zoomOut: () => ctrl.current?.zoomOut(),
+        zoomBy: (f, x, y) => ctrl.current?.zoomBy(f, x, y),
         zoomReset: () => ctrl.current?.setScale("page-width"),
         dispose: () => void ctrl.current?.destroy(),
       }),

@@ -14,6 +14,7 @@ import { SignaturePad } from "../panels/SignaturePad";
 import { pdfjsLib } from "./pdfjs";
 import type { PdfController } from "./controller";
 import { normRect, pickOnPage, selectionRects } from "./interaction";
+import { AnnotationMover, type MovableSelection } from "./AnnotationMover";
 
 // The annotation toolbar (PDF-10, PDF-12, PDF-15…PDF-17): one tool at a time,
 // one shared style (colour, size, opacity) remembered per tool.
@@ -126,6 +127,8 @@ export function AnnotateBar({
   // Armed tools read the style when they act, not when they were armed.
   const stylesRef = useRef(styles);
   const [signature, setSignature] = useState(false);
+  // Signature, image or shape selected for moving and resizing.
+  const [moving, setMoving] = useState<MovableSelection | null>(null);
   const abort = useRef<AbortController | null>(null);
   const author = settings.annotationAuthor.trim() || undefined;
 
@@ -203,6 +206,7 @@ export function AnnotateBar({
     // Clicking the active tool again returns to selection.
     const next = t === shown && t !== "select" ? "select" : t;
     stop();
+    setMoving(null);
     setTool(next);
     const mode = PDFJS_MODE[next];
     ctrl.setEditorMode(mode ?? T.NONE);
@@ -306,10 +310,16 @@ export function AnnotateBar({
               break;
             case "signature":
               if (payload) {
-                await session.run(
-                  async (bytes, pw) =>
-                    (await mupdf("addImageStamp", bytes, page, normRect(a, b), payload, pw)).bytes,
-                );
+                const rect = normRect(a, b);
+                let ref = 0;
+                await session.run(async (bytes, pw) => {
+                  const r = await mupdf("addImageStamp", bytes, page, rect, payload, pw);
+                  ref = r.ref;
+                  return r.bytes;
+                });
+                // Selected straight away so it can be moved and resized.
+                setMoving({ page, ref, type: "Stamp", rect });
+                hint(fr.pdf.moverHint);
               }
               ac.abort();
               break;
@@ -468,6 +478,28 @@ export function AnnotateBar({
             )}
           </span>
         </>
+      )}
+      {moving && shown === "select" && (
+        <IconButton
+          icon="trash"
+          label={fr.pdf.deleteSelection}
+          onClick={() => {
+            const m = moving;
+            setMoving(null);
+            session
+              .run(async (b, pw) => (await mupdf("deleteAnnotation", b, m.page, m.ref, pw)).bytes)
+              .catch(fail);
+          }}
+        />
+      )}
+      {shown === "select" && (
+        <AnnotationMover
+          ctrl={ctrl}
+          session={session}
+          container={container}
+          selection={moving}
+          onSelect={setMoving}
+        />
       )}
       {editorMode > 0 && (
         <IconButton

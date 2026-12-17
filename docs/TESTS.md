@@ -113,6 +113,14 @@ Fichiers de test : `tests/fixtures/`. Le fichier `tests/fixtures/markdown/demo.m
 - [ ] Clic sur un lien web normal (Markdown ou PDF) : confirmation avec le domaine, puis ouverture dans le navigateur.
 - [ ] Préférences > Sécurité : décocher la confirmation, les liens web s'ouvrent directement.
 
+## Retours du 2026-12-17
+
+- [ ] Signature posée : cadre avec poignées ; la déplacer, l'agrandir par un coin (proportions gardées), Suppr l'efface, Ctrl+Z annule.
+- [ ] Outil Sélection : un clic sur une signature, une image tamponnée, un rectangle ou une ellipse la sélectionne de la même façon.
+- [ ] Pincement au pavé tactile et Ctrl+molette : zoom fluide, centré sur le curseur, en PDF comme en Markdown.
+- [ ] Panneau latéral PDF : se replie en barre d'icônes, choix retenu au prochain PDF.
+- [ ] Thème clair avec Windows en sombre : champ du numéro de page et autres champs clairs.
+
 ## P8 : packaging
 
 - [ ] Installation par l'installateur NSIS ; « Ouvrir avec » propose Liseuse pour .md, .markdown et .pdf (PKG-01).

@@ -297,4 +297,17 @@ describe("MuPDF redaction and retouch (PDF-16, PDF-17, PDF-22)", () => {
     expect(r.incremental).toBe(true);
     expect(ops.listAnnotations(r.bytes).map((a) => a.type)).toEqual(["Stamp"]);
   });
+
+  it("moves and resizes a placed signature, image included", () => {
+    const png = fixture("../markdown/img/test-image.png");
+    const r = ops.addImageStamp(fixture("fusion-3p.pdf"), 0, [300, 100, 450, 160], png);
+    expect(pixelAt(r.bytes, 375, 130)).not.toEqual([255, 255, 255]);
+    const m = ops.moveAnnotation(r.bytes, 0, r.ref, [100, 400, 400, 520], undefined);
+    const [info] = ops.listAnnotations(m.bytes);
+    expect(info?.rect.map(Math.round)).toEqual([100, 400, 400, 520]);
+    // The image follows the new rectangle and is scaled to it.
+    expect(pixelAt(m.bytes, 375, 130)).toEqual([255, 255, 255]);
+    expect(pixelAt(m.bytes, 250, 460)).not.toEqual([255, 255, 255]);
+    expect(pixelAt(m.bytes, 110, 410)).not.toEqual([255, 255, 255]);
+  });
 });

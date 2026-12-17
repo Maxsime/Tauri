@@ -279,6 +279,24 @@ export class PdfController {
     this.viewer.decreaseScale();
   }
 
+  /** Gathered pinch factor not yet large enough for a 1 % scale change. */
+  private pinch = 1;
+
+  /** Smooth zoom by `factor`, keeping the point under the cursor in place. */
+  zoomBy(factor: number, clientX: number, clientY: number): void {
+    const scale = this.viewer.currentScale;
+    this.pinch *= factor;
+    // PDF.js rounds scales to 1 %: keep tiny pinch steps until they count.
+    const target = Math.min(10, Math.max(0.1, Math.round(scale * this.pinch * 100) / 100));
+    if (target === scale) return;
+    this.pinch = 1;
+    this.viewer.updateScale({
+      scaleFactor: target / scale,
+      origin: [clientX, clientY],
+      drawingDelay: 250,
+    });
+  }
+
   setScale(value: string): void {
     this.viewer.currentScaleValue = value;
   }

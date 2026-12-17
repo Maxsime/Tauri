@@ -298,6 +298,7 @@ export default function MarkdownTab({ tab, active }: { tab: Tab; active: boolean
         toggleEdit: () => setEditing((v) => !v),
         zoomIn: () => setZoom((z) => stepZoom(z, 1)),
         zoomOut: () => setZoom((z) => stepZoom(z, -1)),
+        zoomBy: (f) => setZoom((z) => Math.min(300, Math.max(50, Math.round(z * f)))),
         zoomReset: () => setZoom(100),
       }),
     [tab.id, find.show, save, saveAs],

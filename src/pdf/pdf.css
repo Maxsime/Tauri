@@ -435,3 +435,73 @@ html[data-theme="dark"][data-pdf-pages="invert"] .pdfViewer .page .canvasWrapper
   background: var(--surface);
   cursor: pointer;
 }
+
+/* Selected signature, image or shape: move by dragging, resize by a handle. */
+.annot-mover-host {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+}
+
+.annot-mover {
+  pointer-events: auto;
+  position: absolute;
+  z-index: 40;
+  border: 1.5px solid var(--accent);
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+  cursor: move;
+  touch-action: none;
+}
+
+.annot-handle {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border: 1.5px solid var(--accent);
+  border-radius: 50%;
+  background: var(--surface);
+}
+
+.annot-handle.nw {
+  left: 0;
+  top: 0;
+  cursor: nwse-resize;
+}
+.annot-handle.n {
+  left: 50%;
+  top: 0;
+  cursor: ns-resize;
+}
+.annot-handle.ne {
+  left: 100%;
+  top: 0;
+  cursor: nesw-resize;
+}
+.annot-handle.e {
+  left: 100%;
+  top: 50%;
+  cursor: ew-resize;
+}
+.annot-handle.se {
+  left: 100%;
+  top: 100%;
+  cursor: nwse-resize;
+}
+.annot-handle.s {
+  left: 50%;
+  top: 100%;
+  cursor: ns-resize;
+}
+.annot-handle.sw {
+  left: 0;
+  top: 100%;
+  cursor: nesw-resize;
+}
+.annot-handle.w {
+  left: 0;
+  top: 50%;
+  cursor: ew-resize;
+}

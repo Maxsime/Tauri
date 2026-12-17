@@ -493,6 +493,25 @@ export function updateAnnotation(
   });
 }
 
+/** Moves or resizes an annotation (signature, shape, stamp) to `rect`. */
+export function moveAnnotation(
+  bytes: Uint8Array,
+  page: number,
+  ref: number,
+  rect: PdfRect,
+  password?: string,
+): OpResult {
+  return withDoc(bytes, password, (doc) => {
+    withPage(doc, page, (p) => {
+      const a = findAnnotation(p, ref);
+      a.setRect(rectToFitz(p, rect));
+      a.setModificationDate(new Date());
+      a.update();
+    });
+    return save(doc);
+  });
+}
+
 export function deleteAnnotation(
   bytes: Uint8Array,
   page: number,

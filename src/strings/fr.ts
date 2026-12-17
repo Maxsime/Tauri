@@ -108,6 +108,9 @@ export const fr = {
     spreadOdd: "Double page",
     spreadEven: "Double page (couverture)",
     sidebar: "Panneau latéral",
+    moverLabel: "Annotation sélectionnée",
+    moverHint:
+      "Glisse pour déplacer, tire une poignée pour redimensionner. Suppr pour effacer, Échap pour désélectionner.",
     sidebarCollapse: "Replier le panneau",
     sidebarExpand: "Déplier le panneau",
     thumbnails: "Miniatures",

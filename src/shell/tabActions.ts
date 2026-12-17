@@ -11,6 +11,8 @@ export interface TabActions {
   zoomIn?: () => void;
   zoomOut?: () => void;
   zoomReset?: () => void;
+  /** Continuous zoom (touchpad pinch, Ctrl+wheel) around a client point. */
+  zoomBy?: (factor: number, clientX: number, clientY: number) => void;
   toggleEdit?: () => void;
   /** Called before the tab closes, to free resources (PDF.js, workers). */
   dispose?: () => void;
