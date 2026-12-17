@@ -108,6 +108,8 @@ export const fr = {
     spreadOdd: "Double page",
     spreadEven: "Double page (couverture)",
     sidebar: "Panneau latéral",
+    sidebarCollapse: "Replier le panneau",
+    sidebarExpand: "Déplier le panneau",
     thumbnails: "Miniatures",
     outline: "Signets",
     noOutline: "Ce document n'a pas de signets.",

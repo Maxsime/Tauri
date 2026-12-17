@@ -45,6 +45,19 @@ export default function PdfTab({ tab, active }: { tab: Tab; active: boolean }) {
     useSettings.getState().pdfSidebar ? "thumbs" : null,
   );
   const [lastSidebar, setLastSidebar] = useState<SidebarView>("thumbs");
+  // Opening or folding the panel is remembered for the next document.
+  const openSidebar = (view: SidebarView | null) => {
+    setSidebar(view);
+    if (view) setLastSidebar(view);
+    if (useSettings.getState().pdfSidebar !== (view !== null))
+      useSettings.getState().update({ pdfSidebar: view !== null });
+  };
+  const sidebarViews = [
+    ["thumbs", fr.pdf.thumbnails, "thumbnails"],
+    ["outline", fr.pdf.outline, "bookmark"],
+    ["annotations", fr.pdf.annotations, "annotations"],
+    ["pages", fr.pdf.pages, "pages"],
+  ] as const satisfies ReadonlyArray<readonly [SidebarView, string, IconName]>;
   const [annotateOpen, setAnnotateOpen] = useState(() => useSettings.getState().pdfAnnotateBar);
   const [findOpen, setFindOpen] = useState(false);
   const [findKey, setFindKey] = useState(0);
@@ -310,7 +323,7 @@ export default function PdfTab({ tab, active }: { tab: Tab; active: boolean }) {
         scale={scale}
         modes={modes}
         sidebarOpen={sidebar !== null}
-        onToggleSidebar={() => setSidebar((v) => (v === null ? lastSidebar : null))}
+        onToggleSidebar={() => openSidebar(sidebar === null ? lastSidebar : null)}
         onPage={(n) => ready?.goToPage(n)}
         onZoomIn={() => ready?.zoomIn()}
         onZoomOut={() => ready?.zoomOut()}
@@ -378,17 +391,34 @@ export default function PdfTab({ tab, active }: { tab: Tab; active: boolean }) {
         />
       )}
       <div className="pdf-body">
+        {!sidebar && ready?.pdf && (
+          <nav className="pdf-rail" aria-label={fr.pdf.sidebar}>
+            <button
+              type="button"
+              className="pdf-rail-toggle"
+              title={fr.pdf.sidebarExpand}
+              aria-label={fr.pdf.sidebarExpand}
+              onClick={() => openSidebar(lastSidebar)}
+            >
+              <Icon name="chevronRight" size={16} />
+            </button>
+            {sidebarViews.map(([key, label, icon]) => (
+              <button
+                key={key}
+                type="button"
+                title={label}
+                aria-label={label}
+                onClick={() => openSidebar(key)}
+              >
+                <Icon name={icon} size={17} />
+              </button>
+            ))}
+          </nav>
+        )}
         {sidebar && ready?.pdf && sess && (
           <aside className="pdf-sidebar">
             <div className="pdf-sidebar-tabs" role="tablist">
-              {(
-                [
-                  ["thumbs", fr.pdf.thumbnails, "thumbnails"],
-                  ["outline", fr.pdf.outline, "bookmark"],
-                  ["annotations", fr.pdf.annotations, "annotations"],
-                  ["pages", fr.pdf.pages, "pages"],
-                ] as const satisfies ReadonlyArray<readonly [SidebarView, string, IconName]>
-              ).map(([key, label, icon]) => (
+              {sidebarViews.map(([key, label, icon]) => (
                 <button
                   key={key}
                   type="button"
@@ -396,24 +426,32 @@ export default function PdfTab({ tab, active }: { tab: Tab; active: boolean }) {
                   title={label}
                   aria-label={label}
                   aria-selected={sidebar === key}
-                  onClick={() => {
-                    setSidebar(key);
-                    setLastSidebar(key);
-                  }}
+                  onClick={() => openSidebar(key)}
                 >
                   <Icon name={icon} size={17} />
                 </button>
               ))}
             </div>
             <div className="pdf-sidebar-title">
-              {
+              <span>
                 {
-                  thumbs: fr.pdf.thumbnails,
-                  outline: fr.pdf.outline,
-                  annotations: fr.pdf.annotations,
-                  pages: fr.pdf.pages,
-                }[sidebar]
-              }
+                  {
+                    thumbs: fr.pdf.thumbnails,
+                    outline: fr.pdf.outline,
+                    annotations: fr.pdf.annotations,
+                    pages: fr.pdf.pages,
+                  }[sidebar]
+                }
+              </span>
+              <button
+                type="button"
+                className="pdf-sidebar-collapse"
+                title={fr.pdf.sidebarCollapse}
+                aria-label={fr.pdf.sidebarCollapse}
+                onClick={() => openSidebar(null)}
+              >
+                <Icon name="chevronLeft" size={16} />
+              </button>
             </div>
             {sidebar === "thumbs" && (
               <ThumbnailList
