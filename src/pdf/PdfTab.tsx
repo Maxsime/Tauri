@@ -131,6 +131,7 @@ export default function PdfTab({ tab, active }: { tab: Tab; active: boolean }) {
               void openExternal(url);
             },
             onModified: (m) => session.current?.setPdfjsModified(m),
+            onInput: () => session.current?.noteInput(),
             onEditorMode: (m) => setEditorMode(m),
             onEditorHistory: (u, r) => session.current?.setPdfjsHistory(u, r),
           },

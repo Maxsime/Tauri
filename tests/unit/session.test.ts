@@ -5,21 +5,34 @@ const text = (b: Uint8Array) => new TextDecoder().decode(b);
 const bytes = (s: string) => new TextEncoder().encode(s);
 
 /**
- * Stands for PDF.js: pending edits live outside `bytes`, and serialising them
- * reports "not modified", as `PDFDocumentProxy.saveDocument` does.
+ * Stands for PDF.js: pending edits live outside `bytes`, only the first one is
+ * signalled, and serialising reports "not modified", as `saveDocument` does.
  */
 class FakeViewer implements SessionController {
   bytes: Uint8Array | null = bytes("doc");
   password = undefined;
   editorMode = 0;
+  hasEditors = false;
   pending = "";
   typing = "";
   failReload = false;
+  reloads = 0;
+  whileSerialising = () => undefined as void;
   session!: PdfSession;
+  private modified = false;
 
-  edit(s: string) {
+  private store(s: string) {
     this.pending += s;
-    this.session.setPdfjsModified(true);
+    if (!this.modified) this.session.setPdfjsModified(true);
+    this.modified = true;
+  }
+  edit(s: string) {
+    this.hasEditors = true;
+    this.store(s);
+  }
+  fill(s: string) {
+    this.store(s);
+    this.session.noteInput();
   }
   commitEditors = () => {
     if (this.editorMode > 0) {
@@ -34,6 +47,9 @@ class FakeViewer implements SessionController {
   };
   serialize = () => {
     const out = bytes(text(this.bytes ?? bytes("")) + this.pending);
+    this.whileSerialising();
+    this.whileSerialising = () => undefined;
+    this.modified = false;
     this.session.setPdfjsModified(false);
     return Promise.resolve(out);
   };
@@ -41,6 +57,9 @@ class FakeViewer implements SessionController {
     if (this.failReload) return Promise.reject(new Error("broken"));
     this.bytes = b;
     this.pending = "";
+    this.modified = false;
+    this.hasEditors = false;
+    this.reloads++;
     return Promise.resolve();
   };
   editingAction = () => undefined;
@@ -99,13 +118,77 @@ describe("PdfSession", () => {
     expect(t.disk).toEqual(["doc+a", "doc+a+b"]);
   });
 
-  it("saves the text being typed and keeps the tool", async () => {
+  it("saves the text being typed and keeps the tool, even when writing fails", async () => {
     const t = setup();
     t.viewer.editorMode = 3;
     t.viewer.typing = "+note";
+    await expect(t.session.save(() => Promise.reject(new Error("disk full")))).rejects.toThrow();
+    expect(t.viewer.editorMode).toBe(3);
     await t.session.save(t.write);
     expect(t.disk).toEqual(["doc+note"]);
     expect(t.viewer.editorMode).toBe(3);
+  });
+
+  it("keeps the text being typed when a MuPDF operation starts", async () => {
+    const t = setup();
+    t.viewer.editorMode = 3;
+    t.viewer.typing = "+note";
+    await t.session.run(t.append("+rotated"));
+    expect(text(t.viewer.bytes!)).toBe("doc+note+rotated");
+    expect(t.viewer.editorMode).toBe(3);
+  });
+
+  it("does not reload a form being filled, and never forgets its values", async () => {
+    const t = setup();
+    t.viewer.fill("+name");
+    await t.session.save(t.write);
+    expect(t.viewer.reloads).toBe(0);
+    expect(t.session.state.dirty).toBe(false);
+    t.viewer.fill("+city");
+    expect(t.session.state.dirty).toBe(true);
+    await t.session.save(t.write);
+    await t.session.run(t.append("+stamp"));
+    await t.session.save(t.write);
+    expect(t.disk).toEqual(["doc+name", "doc+name+city", "doc+name+city+stamp"]);
+  });
+
+  it("stays modified when something is typed while PDF.js serialises", async () => {
+    const t = setup();
+    t.viewer.edit("+ink");
+    t.viewer.whileSerialising = () => t.viewer.fill("+late");
+    await t.session.save(t.write);
+    expect(t.disk).toEqual(["doc+ink"]);
+    expect(t.session.state.dirty).toBe(true);
+    await t.session.save(t.write);
+    expect(t.disk[1]).toBe("doc+ink+late");
+    expect(t.session.state.dirty).toBe(false);
+  });
+
+  it("undoes saved drawings and older operations one at a time", async () => {
+    const t = setup();
+    await t.session.run(t.append("+1"));
+    t.viewer.edit("+ink");
+    await t.session.save(t.write);
+    t.viewer.edit("+ink2");
+    await t.session.run(t.append("+2"));
+    const seen = [];
+    while (t.session.state.canUndo) {
+      await t.session.undo();
+      seen.push(text(t.viewer.bytes!));
+    }
+    expect(seen).toEqual(["doc+1+ink+ink2", "doc+1+ink", "doc+1", "doc"]);
+    while (t.session.state.canRedo) await t.session.redo();
+    expect(text(t.viewer.bytes!)).toBe("doc+1+ink+ink2+2");
+  });
+
+  it("can undo a flattened copy", async () => {
+    const t = setup();
+    t.viewer.edit("+ink");
+    await t.session.save(t.write, (b) => Promise.resolve(bytes(`flat(${text(b)})`)));
+    expect(t.disk).toEqual(["flat(doc+ink)"]);
+    await t.session.undo();
+    expect(text(t.viewer.bytes!)).toBe("doc+ink");
+    expect(t.session.state.dirty).toBe(true);
   });
 
   it("undoes, redoes, and keeps its history when a reload fails", async () => {

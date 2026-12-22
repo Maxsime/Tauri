@@ -33,6 +33,8 @@ export interface ControllerEvents {
   onExternalLink: (url: string) => void;
   /** Unsaved PDF.js changes (form values, editors) appeared or were cleared. */
   onModified: (modified: boolean) => void;
+  /** Something was typed or ticked in the document; PDF.js only signals the first change. */
+  onInput: () => void;
   onEditorMode: (mode: number) => void;
   /** PDF.js undo/redo availability for its own editors (PDF-25). */
   onEditorHistory: (canUndo: boolean, canRedo: boolean) => void;
@@ -66,6 +68,8 @@ export class PdfController {
   private abort = new AbortController();
   private resizeObserver: ResizeObserver;
   editorMode = 0;
+  /** PDF.js holds drawings, text boxes or images that are not part of `bytes`. */
+  hasEditors = false;
   /** Password the document was opened with, reused by MuPDF. */
   password: string | undefined;
 
@@ -163,6 +167,9 @@ export class PdfController {
       });
     });
     this.resizeObserver.observe(container);
+    container.addEventListener("input", () => this.events.onInput(), {
+      signal: this.abort.signal,
+    });
     container.addEventListener("scroll", () => this.events.onViewChange(), {
       passive: true,
       signal: this.abort.signal,
@@ -234,7 +241,10 @@ export class PdfController {
     const storage = pdf.annotationStorage as unknown as {
       onSetModified: (() => void) | null;
       onResetModified: (() => void) | null;
+      onAnnotationEditor: ((type: string | null) => void) | null;
     };
+    this.hasEditors = false;
+    storage.onAnnotationEditor = (type) => (this.hasEditors = type !== null);
     storage.onSetModified = () => this.events.onModified(true);
     storage.onResetModified = () => this.events.onModified(false);
     this.events.onModified(false);
