@@ -113,6 +113,13 @@ Fichiers de test : `tests/fixtures/`. Le fichier `tests/fixtures/markdown/demo.m
 - [ ] Clic sur un lien web normal (Markdown ou PDF) : confirmation avec le domaine, puis ouverture dans le navigateur.
 - [ ] Préférences > Sécurité : décocher la confirmation, les liens web s'ouvrent directement.
 
+## Audit du 2026-12-22
+
+- [ ] `formulaire.pdf` : taper dans un champ, Ctrl+S sans s'arrêter de taper : le champ garde le focus, rien n'est perdu (PDF-11).
+- [ ] Dessiner, Ctrl+S, ajouter un rectangle, Ctrl+S, rouvrir : les deux sont présents (PDF-24).
+- [ ] Même séquence, puis Ctrl+Z plusieurs fois : le rectangle disparaît, puis le dessin (PDF-25).
+- [ ] Taper un texte libre puis Ctrl+S sans cliquer ailleurs : le texte est enregistré (PDF-10).
+
 ## Retours du 2026-12-17
 
 - [ ] Signature posée : cadre avec poignées ; la déplacer, l'agrandir par un coin (proportions gardées), Suppr l'efface, Ctrl+Z annule.
