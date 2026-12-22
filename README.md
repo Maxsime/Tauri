@@ -6,7 +6,7 @@ Licence : [AGPL-3.0-or-later](LICENSE), imposée par MuPDF.js. Toute version dis
 
 ## Installation
 
-1. Construire l'installateur (voir plus bas) ou récupérer `Liseuse_0.1.0_x64-setup.exe` dans `src-tauri/target/release/bundle/nsis/`.
+1. Construire l'installateur (voir plus bas) ou récupérer `Liseuse_<version>_x64-setup.exe` dans `src-tauri/target/release/bundle/nsis/`.
 2. Lancer l'installateur : installation pour l'utilisateur courant, entrée « Liseuse » dans le menu Démarrer.
 3. Clic droit sur un fichier `.md`, `.markdown` ou `.pdf`, « Ouvrir avec », « Choisir une autre application », Liseuse, « Toujours ». Windows réserve ce choix à l'utilisateur : l'installateur déclare les associations, il ne peut pas les imposer.
 
