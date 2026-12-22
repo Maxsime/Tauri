@@ -27,7 +27,7 @@
         "default-src": "'self'",
         "script-src": "'self' 'wasm-unsafe-eval'",
         "style-src": "'self' 'unsafe-inline'",
-        "img-src": "'self' data: blob: http://liseuse-img.localhost https:",
+        "img-src": "'self' data: blob: http://liseuse-img.localhost liseuse-img: https:",
         "font-src": "'self' data:",
         "worker-src": "'self' blob:",
         "connect-src": "ipc: http://ipc.localhost 'self' blob: data:",

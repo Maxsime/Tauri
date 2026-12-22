@@ -96,6 +96,18 @@ describe("markdown pipeline", () => {
     expect(allowed.querySelector("img")?.getAttribute("src")).toBe("https://ok.example/t.png");
   });
 
+  it("ignores local paths written by the document itself", () => {
+    const el = dom(
+      render(
+        '<img src="data:image/png;base64,AA==" data-local-path="C:\\secret.png" data-blocked-src="x">',
+      ),
+    );
+    const img = el.querySelector("img");
+    expect(img).not.toBeNull();
+    expect(img?.hasAttribute("data-local-path")).toBe(false);
+    expect(img?.hasAttribute("data-blocked-src")).toBe(false);
+  });
+
   it("neutralises malicious HTML (MD-11)", () => {
     const evil = [
       "<script>alert(1)</script>",

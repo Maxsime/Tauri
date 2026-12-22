@@ -282,9 +282,9 @@ describe("MuPDF redaction and retouch (PDF-16, PDF-17, PDF-22)", () => {
     expect(s?.size).toBeCloseTo(14, 0);
     expect(s?.color[2]).toBeCloseTo(0.6, 1);
     expect(ops.standardFontFor(s!.font)).toBe("Times-Roman");
-    const r = ops.retouchText(b, 0, rect, "Texte retouché, 5 € l’œuvre.", s!);
+    const r = ops.retouchText(b, 0, rect, "Texte retouché, 5 € l’œuvre ‹Škoda 3 ‰›.", s!);
     const t = pageText(r.bytes);
-    expect(t).toContain("Texte retouché, 5 € l’œuvre.");
+    expect(t).toContain("Texte retouché, 5 € l’œuvre ‹Škoda 3 ‰›.");
     expect(t).not.toContain("a retoucher");
     expect(t).toContain("Montant");
     expect(t).toContain("FR76");

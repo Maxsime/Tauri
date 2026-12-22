@@ -176,7 +176,6 @@ export class PdfController {
 
   /** Loads `data` (ownership transferred to PDF.js) and restores `view`. */
   async open(data: Uint8Array, view?: PdfViewState): Promise<void> {
-    this.bytes = data;
     const task = pdfjsLib.getDocument({
       // A copy: the worker detaches the buffer it receives.
       data: data.slice(),
@@ -226,6 +225,8 @@ export class PdfController {
     });
     const previous = this.pdf;
     this.pdf = pdf;
+    // Only now: if loading fails, the document still displayed keeps its own bytes.
+    this.bytes = data;
     this.viewer.setDocument(pdf);
     this.linkService.setDocument(pdf, null);
     if (previous) await previous.loadingTask.destroy();

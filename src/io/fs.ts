@@ -67,5 +67,7 @@ export function onOpenFiles(cb: (paths: string[]) => void): Promise<UnlistenFn> 
 
 /** URL of a local image served by the restricted `liseuse-img` protocol (MD-07). */
 export function localImageUrl(absPath: string): string {
+  // WebView2 maps custom schemes to http://<scheme>.localhost, WebKitGTK does not.
+  if (absPath.startsWith("/")) return `liseuse-img://localhost/${encodeURIComponent(absPath)}`;
   return `http://liseuse-img.localhost/${encodeURIComponent(absPath)}`;
 }

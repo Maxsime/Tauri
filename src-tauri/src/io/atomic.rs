@@ -32,13 +32,22 @@ pub fn write_atomic_with(target: &Path, data: &[u8], fail: FailPoint) -> AppResu
     if !dir.is_dir() {
         return Err(AppError::NotFound(dir.display().to_string()));
     }
-    if let Ok(meta) = fs::metadata(target) {
-        if meta.permissions().readonly() {
-            return Err(AppError::PermissionDenied(target.display().to_string()));
+    // Renaming over a symbolic link would replace the link and leave the real
+    // file untouched: write next to the file it points to.
+    let resolved = match fs::symlink_metadata(target) {
+        Ok(m) if m.file_type().is_symlink() => {
+            fs::canonicalize(target).map_err(|e| AppError::io(target, e))?
         }
+        _ => target.to_path_buf(),
+    };
+    let target = resolved.as_path();
+    let dir = target.parent().unwrap_or(dir);
+    let permissions = fs::metadata(target).ok().map(|m| m.permissions());
+    if permissions.as_ref().is_some_and(|p| p.readonly()) {
+        return Err(AppError::PermissionDenied(target.display().to_string()));
     }
     let tmp = temp_path(dir, target);
-    let result = write_verify_rename(&tmp, target, data, fail);
+    let result = write_verify_rename(&tmp, target, data, permissions, fail);
     if result.is_err() {
         // Best effort: the temp file may not exist if creation itself failed.
         let _ = fs::remove_file(&tmp);
@@ -46,13 +55,23 @@ pub fn write_atomic_with(target: &Path, data: &[u8], fail: FailPoint) -> AppResu
     result
 }
 
-fn write_verify_rename(tmp: &Path, target: &Path, data: &[u8], fail: FailPoint) -> AppResult<()> {
+fn write_verify_rename(
+    tmp: &Path,
+    target: &Path,
+    data: &[u8],
+    permissions: Option<fs::Permissions>,
+    fail: FailPoint,
+) -> AppResult<()> {
     {
         let mut f = OpenOptions::new()
             .write(true)
             .create_new(true)
             .open(tmp)
             .map_err(|e| AppError::io(tmp, e))?;
+        // Before the content: a private file must not be readable, even briefly.
+        if let Some(p) = permissions {
+            f.set_permissions(p).map_err(|e| AppError::io(tmp, e))?;
+        }
         f.write_all(data).map_err(|e| AppError::io(tmp, e))?;
         f.sync_all().map_err(|e| AppError::io(tmp, e))?;
     }
@@ -140,6 +159,26 @@ mod tests {
         #[allow(clippy::permissions_set_readonly_false)]
         perm.set_readonly(false);
         fs::set_permissions(&p, perm).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn keeps_permissions_and_follows_symlinks() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let real = dir.path().join("real.md");
+        let link = dir.path().join("link.md");
+        fs::write(&real, b"old").unwrap();
+        fs::set_permissions(&real, fs::Permissions::from_mode(0o600)).unwrap();
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+        write_atomic(&link, b"new").unwrap();
+        assert_eq!(fs::read(&real).unwrap(), b"new");
+        assert!(fs::symlink_metadata(&link)
+            .unwrap()
+            .file_type()
+            .is_symlink());
+        let mode = fs::metadata(&real).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o600);
     }
 
     #[test]
