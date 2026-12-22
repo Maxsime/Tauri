@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { baseName, dirName, kindOf, resolveRelative, samePath } from "../../src/io/paths";
+import { localImageUrl } from "../../src/io/fs";
 import { useTabs } from "../../src/store/tabs";
 
 describe("paths", () => {
@@ -22,6 +23,18 @@ describe("paths", () => {
     expect(resolveRelative("C:\\docs", "https://x.org/a.png")).toBeNull();
     expect(resolveRelative("C:\\docs", "//x.org/a.png")).toBeNull();
     expect(resolveRelative("C:\\docs", "/top.md")).toBe("C:\\top.md");
+  });
+});
+
+describe("Linux paths", () => {
+  it("resolves links and compares exactly", () => {
+    expect(resolveRelative("/home/max/docs", "../img/a%20b.png")).toBe("/home/max/img/a b.png");
+    expect(resolveRelative("/home/max", "/top.md")).toBe("/top.md");
+    expect(resolveRelative("/home/max", "//x.org/a.png")).toBeNull();
+    expect(samePath("/home/a.md", "/home/A.md")).toBe(false);
+    expect(samePath("/home/a.md", "/home/a.md")).toBe(true);
+    expect(localImageUrl("/home/a.png")).toBe("liseuse-img://localhost/%2Fhome%2Fa.png");
+    expect(localImageUrl("C:\\a.png")).toBe("http://liseuse-img.localhost/C%3A%5Ca.png");
   });
 });
 

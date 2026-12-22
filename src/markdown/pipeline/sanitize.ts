@@ -35,6 +35,11 @@ function installHooks(): void {
     if (data.attrName === "style" && /url\s*\(|@import|expression\s*\(/i.test(data.attrValue)) {
       data.keepAttr = false;
     }
+    // Set below by rewriteImage only: a document naming its own path here would
+    // have that file embedded in the HTML export.
+    if (data.attrName === "data-local-path" || data.attrName === "data-blocked-src") {
+      data.keepAttr = false;
+    }
   });
 
   DOMPurify.addHook("afterSanitizeAttributes", (node) => {

@@ -1,5 +1,18 @@
 import type { PdfController } from "./viewer/controller";
 
+/** What the session needs from the viewer. */
+export type SessionController = Pick<
+  PdfController,
+  | "bytes"
+  | "password"
+  | "editorMode"
+  | "serialize"
+  | "reload"
+  | "commitEditors"
+  | "setEditorMode"
+  | "editingAction"
+>;
+
 // Coordinates the two engines on one document (PDF-24, PDF-25):
 //  - before a MuPDF operation, pending PDF.js changes are serialised;
 //  - after it, PDF.js reloads the new bytes in place;
@@ -25,10 +38,12 @@ export class PdfSession {
   /** Bytes differ from the file on disk (MuPDF changes not saved yet). */
   private bytesModified = false;
   private revision = 0;
+  /** Changes signalled by PDF.js so far: detects edits made while a save is running. */
+  private edits = 0;
   private busy: Promise<unknown> = Promise.resolve();
 
   constructor(
-    private ctrl: PdfController,
+    private ctrl: SessionController,
     private onChange: (s: SessionState) => void,
   ) {}
 
@@ -48,6 +63,7 @@ export class PdfSession {
   // Controller callbacks -----------------------------------------------------
 
   setPdfjsModified(v: boolean) {
+    if (v) this.edits++;
     this.pdfjsModified = v;
     this.emit();
   }
@@ -69,7 +85,18 @@ export class PdfSession {
 
   /** Current bytes including pending PDF.js changes. */
   async currentBytes(): Promise<Uint8Array> {
-    if (this.pdfjsModified) return this.ctrl.serialize();
+    if (this.pdfjsModified) {
+      try {
+        return await this.ctrl.serialize();
+      } finally {
+        // PDF.js reports "not modified" as soon as it has serialised, whatever
+        // happens to the bytes next. The changes stay pending until the document
+        // is reloaded, otherwise a failed save or the next MuPDF operation
+        // would silently drop them.
+        this.pdfjsModified = true;
+        this.emit();
+      }
+    }
     if (!this.ctrl.bytes) throw new Error("no document");
     return this.ctrl.bytes;
   }
@@ -87,10 +114,10 @@ export class PdfSession {
     return this.queue(async () => {
       const before = await this.currentBytes();
       const after = await op(before, this.ctrl.password);
+      await this.load(after);
       this.undoStack.push(before);
       if (this.undoStack.length > MAX_SNAPSHOTS) this.undoStack.shift();
       this.redoStack = [];
-      await this.load(after);
       this.bytesModified = true;
       this.emit();
     });
@@ -107,10 +134,12 @@ export class PdfSession {
         this.ctrl.editingAction("undo");
         return;
       }
-      const prev = this.undoStack.pop();
+      const prev = this.undoStack.at(-1);
       if (!prev) return;
-      this.redoStack.push(await this.currentBytes());
+      const current = await this.currentBytes();
       await this.load(prev);
+      this.undoStack.pop();
+      this.redoStack.push(current);
       this.bytesModified = true;
       this.emit();
     });
@@ -122,10 +151,12 @@ export class PdfSession {
         this.ctrl.editingAction("redo");
         return;
       }
-      const next = this.redoStack.pop();
+      const next = this.redoStack.at(-1);
       if (!next) return;
-      this.undoStack.push(await this.currentBytes());
+      const current = await this.currentBytes();
       await this.load(next);
+      this.redoStack.pop();
+      this.undoStack.push(current);
       this.bytesModified = true;
       this.emit();
     });
@@ -133,17 +164,25 @@ export class PdfSession {
 
   /**
    * Produces the bytes to write (optionally transformed, e.g. flattened),
-   * writes them with `write`, then reloads them as the new clean state.
+   * writes them with `write`, then reloads them as the new clean state. An edit
+   * made while the file is being written keeps the document modified.
    */
   save(
     write: (bytes: Uint8Array) => Promise<void>,
     transform?: (bytes: Uint8Array, password: string | undefined) => Promise<Uint8Array>,
   ): Promise<void> {
     return this.queue(async () => {
+      const tool = this.ctrl.editorMode;
+      // Text being typed only reaches the annotation storage once committed.
+      await this.ctrl.commitEditors();
       let bytes = await this.currentBytes();
+      const edits = this.edits;
       if (transform) bytes = await transform(bytes, this.ctrl.password);
       await write(bytes);
-      if (this.pdfjsModified || transform) await this.load(bytes);
+      if (this.edits === edits) {
+        if (this.pdfjsModified || transform) await this.load(bytes);
+        if (tool > 0) this.ctrl.setEditorMode(tool);
+      }
       this.bytesModified = false;
       this.emit();
     });

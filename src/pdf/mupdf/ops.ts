@@ -741,10 +741,9 @@ export function standardFontFor(name: string): string {
     if (italic) return "Times-Italic";
     return "Times-Roman";
   }
-  const suffix = family === "Helvetica" ? "Oblique" : "Oblique";
-  if (bold && italic) return `${family}-Bold${suffix}`;
+  if (bold && italic) return `${family}-BoldOblique`;
   if (bold) return `${family}-Bold`;
-  if (italic) return `${family}-${suffix}`;
+  if (italic) return `${family}-Oblique`;
   return family;
 }
 
@@ -752,8 +751,16 @@ export function standardFontFor(name: string): string {
 const WIN_ANSI: Record<string, number> = {
   "€": 0x80,
   "‚": 0x82,
+  ƒ: 0x83,
   "„": 0x84,
   "…": 0x85,
+  "†": 0x86,
+  "‡": 0x87,
+  ˆ: 0x88,
+  "‰": 0x89,
+  Š: 0x8a,
+  "‹": 0x8b,
+  Ž: 0x8e,
   "‘": 0x91,
   "’": 0x92,
   "“": 0x93,
@@ -761,7 +768,11 @@ const WIN_ANSI: Record<string, number> = {
   "•": 0x95,
   "–": 0x96,
   "—": 0x97,
+  "˜": 0x98,
   "™": 0x99,
+  š: 0x9a,
+  "›": 0x9b,
+  ž: 0x9e,
   Œ: 0x8c,
   œ: 0x9c,
   Ÿ: 0x9f,

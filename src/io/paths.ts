@@ -1,4 +1,9 @@
-// Windows path helpers. Paths stay as strings: the UI never touches the disk.
+// Path helpers. Paths stay as strings: the UI never touches the disk. Windows
+// paths are the main case; absolute POSIX paths come from the Linux packages.
+
+function isPosix(p: string): boolean {
+  return p.startsWith("/") && !p.startsWith("//");
+}
 
 export function baseName(p: string): string {
   const i = Math.max(p.lastIndexOf("\\"), p.lastIndexOf("/"));
@@ -27,8 +32,9 @@ export function kindOf(p: string): DocKind {
   return "unsupported";
 }
 
-/** Case-insensitive identity, as on NTFS. */
+/** Same file: case-insensitive as on NTFS, exact for POSIX paths. */
 export function samePath(a: string, b: string): boolean {
+  if (isPosix(a) || isPosix(b)) return a === b;
   return normalise(a) === normalise(b);
 }
 
@@ -48,7 +54,8 @@ export function resolveRelative(baseDir: string, rel: string): string | null {
   } catch {
     decoded = rel;
   }
-  const parts = baseDir.replace(/\//g, "\\").split("\\");
+  const posix = isPosix(baseDir);
+  const parts = posix ? baseDir.split("/") : baseDir.replace(/\//g, "\\").split("\\");
   const isAbsolute = decoded.startsWith("/") || decoded.startsWith("\\");
   const segs = decoded.split(/[\\/]/);
   const out = isAbsolute ? parts.slice(0, 1) : [...parts];
@@ -58,5 +65,5 @@ export function resolveRelative(baseDir: string, rel: string): string | null {
       if (out.length > 1) out.pop();
     } else out.push(s);
   }
-  return out.join("\\");
+  return out.join(posix ? "/" : "\\");
 }
