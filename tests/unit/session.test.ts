@@ -21,6 +21,9 @@ class FakeViewer implements SessionController {
   session!: PdfSession;
   private modified = false;
 
+  get hasChanges() {
+    return this.pending !== "";
+  }
   private store(s: string) {
     this.pending += s;
     if (!this.modified) this.session.setPdfjsModified(true);
@@ -33,6 +36,12 @@ class FakeViewer implements SessionController {
   fill(s: string) {
     this.store(s);
     this.session.noteInput();
+  }
+  /** A stroke in progress, or an annotation of the document moved: only the history tells. */
+  draw(s: string) {
+    this.hasEditors = true;
+    this.pending += s;
+    this.session.setPdfjsHistory(true, false);
   }
   commitEditors = () => {
     if (this.editorMode > 0) {
@@ -62,7 +71,10 @@ class FakeViewer implements SessionController {
     this.reloads++;
     return Promise.resolve();
   };
-  editingAction = () => undefined;
+  editingAction = (name: string) => {
+    this.pending = "";
+    this.session.setPdfjsHistory(name === "redo", name === "undo");
+  };
 }
 
 function setup() {
@@ -179,6 +191,49 @@ describe("PdfSession", () => {
     expect(seen).toEqual(["doc+1+ink+ink2", "doc+1+ink", "doc+1", "doc"]);
     while (t.session.state.canRedo) await t.session.redo();
     expect(text(t.viewer.bytes!)).toBe("doc+1+ink+ink2+2");
+  });
+
+  it("counts a drawing in progress as a change, and saves it", async () => {
+    const t = setup();
+    t.viewer.draw("+stroke");
+    expect(t.session.state).toMatchObject({ dirty: true, canUndo: true });
+    await t.session.save(t.write);
+    expect(t.disk).toEqual(["doc+stroke"]);
+    expect(t.session.state.dirty).toBe(false);
+    t.viewer.draw("+again");
+    await t.session.run(t.append("+stamp"));
+    expect(text(t.viewer.bytes!)).toBe("doc+stroke+again+stamp");
+  });
+
+  it("saves a change that PDF.js has not signalled yet", async () => {
+    const t = setup();
+    // Moving an annotation with the arrow keys is only announced a second later.
+    t.viewer.hasEditors = true;
+    t.viewer.pending = "+moved";
+    await t.session.save(t.write);
+    expect(t.disk).toEqual(["doc+moved"]);
+  });
+
+  it("undoes a drawing in progress before older operations", async () => {
+    const t = setup();
+    await t.session.run(t.append("+1"));
+    await t.session.save(t.write);
+    t.viewer.draw("+stroke");
+    await t.session.undo();
+    expect(t.session.state).toMatchObject({ dirty: false, canUndo: true, canRedo: true });
+    expect(text(t.viewer.bytes!)).toBe("doc+1");
+    await t.session.undo();
+    expect(text(t.viewer.bytes!)).toBe("doc");
+  });
+
+  it("stays modified when a drawing is undone while the file is being written", async () => {
+    const t = setup();
+    t.viewer.draw("+stroke");
+    await t.session.save((b) => {
+      t.viewer.editingAction("undo");
+      return t.write(b);
+    });
+    expect(t.session.state.dirty).toBe(true);
   });
 
   it("can undo a flattened copy", async () => {

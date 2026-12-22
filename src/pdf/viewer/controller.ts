@@ -73,6 +73,15 @@ export class PdfController {
   /** Password the document was opened with, reused by MuPDF. */
   password: string | undefined;
 
+  /**
+   * PDF.js stores form values, drawings, or annotations of the document that
+   * were changed, which `bytes` lacks. Asked for rather than followed: some
+   * changes are signalled late, or not at all.
+   */
+  get hasChanges(): boolean {
+    return !!this.pdf?.annotationStorage.serializable.map;
+  }
+
   static async create(
     container: HTMLDivElement,
     viewerDiv: HTMLDivElement,
@@ -126,7 +135,7 @@ export class PdfController {
       this.events.onEditorMode(e.mode);
     });
     this.on(
-      "annotationeditorstateschanged",
+      "editingstateschanged",
       (e: { details: { hasSomethingToUndo?: boolean; hasSomethingToRedo?: boolean } }) =>
         this.events.onEditorHistory(!!e.details.hasSomethingToUndo, !!e.details.hasSomethingToRedo),
     );
@@ -167,9 +176,16 @@ export class PdfController {
       });
     });
     this.resizeObserver.observe(container);
-    container.addEventListener("input", () => this.events.onInput(), {
-      signal: this.abort.signal,
-    });
+    container.addEventListener(
+      "input",
+      (e) => {
+        this.events.onInput();
+        // The text of a box being typed is stored only once the box is left.
+        const box = (e.target as Element | null)?.closest(".annotationEditorLayer");
+        if (box) this.events.onModified(true);
+      },
+      { signal: this.abort.signal },
+    );
     container.addEventListener("scroll", () => this.events.onViewChange(), {
       passive: true,
       signal: this.abort.signal,
@@ -245,8 +261,19 @@ export class PdfController {
     };
     this.hasEditors = false;
     storage.onAnnotationEditor = (type) => (this.hasEditors = type !== null);
-    storage.onSetModified = () => this.events.onModified(true);
-    storage.onResetModified = () => this.events.onModified(false);
+    const onReset = () => this.events.onModified(false);
+    storage.onResetModified = onReset;
+    storage.onSetModified = () => {
+      if (this.hasChanges) {
+        this.events.onModified(true);
+        return;
+      }
+      // An editing tool only took over the annotations already in the document.
+      // The flag is lowered, unnoticed, so that a real change raises it again.
+      storage.onResetModified = null;
+      pdf.annotationStorage.resetModified();
+      storage.onResetModified = onReset;
+    };
     this.events.onModified(false);
     await pagesInit;
     this.restoreView(view);

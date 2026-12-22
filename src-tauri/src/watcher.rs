@@ -36,7 +36,39 @@ pub struct Watchers {
 struct Inner {
     dirs: HashMap<PathBuf, RecommendedWatcher>,
     files: HashMap<PathBuf, usize>,
-    own_writes: Arc<Mutex<HashMap<PathBuf, Fingerprint>>>,
+    known: Arc<Known>,
+}
+
+/// Each file as it was last opened, written by us or reported as changed.
+#[derive(Default)]
+struct Known(Mutex<HashMap<PathBuf, Fingerprint>>);
+
+impl Known {
+    /// Notes that `file` now looks like `like`: itself, or what will replace it.
+    fn note(&self, file: &Path, like: &Path) {
+        if let (Ok(mut known), Some(now)) = (self.0.lock(), fingerprint(like)) {
+            known.insert(file.to_path_buf(), now);
+        }
+    }
+
+    /// Whether an event on `path` is a change to report. The system sends several
+    /// for a single write, and some that leave the content alone.
+    fn changed(&self, path: &Path) -> bool {
+        let Some(now) = fingerprint(path) else {
+            return false; // already replaced or deleted
+        };
+        let Ok(mut known) = self.0.lock() else {
+            return true;
+        };
+        match known.get_mut(path) {
+            Some(last) if *last == now => false,
+            Some(last) => {
+                *last = now;
+                true
+            }
+            None => true,
+        }
+    }
 }
 
 impl Watchers {
@@ -46,6 +78,7 @@ impl Watchers {
             .lock()
             .map_err(|_| AppError::Watch("lock poisoned".into()))?;
         *inner.files.entry(file.to_path_buf()).or_insert(0) += 1;
+        inner.known.note(file, file);
         let Some(dir) = file.parent().map(Path::to_path_buf) else {
             return Ok(());
         };
@@ -53,7 +86,7 @@ impl Watchers {
             return Ok(());
         }
         let app = app.clone();
-        let own = inner.own_writes.clone();
+        let known = inner.known.clone();
         let mut w = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
             let ev = match res {
                 Ok(ev) => ev,
@@ -66,12 +99,7 @@ impl Watchers {
                 return;
             }
             for p in ev.paths {
-                let skip = own
-                    .lock()
-                    .ok()
-                    .and_then(|m| m.get(&p).copied())
-                    .is_some_and(|fp| Some(fp) == fingerprint(&p));
-                if skip {
+                if !known.changed(&p) {
                     continue;
                 }
                 let payload = FileChanged {
@@ -110,12 +138,47 @@ impl Watchers {
     }
 
     /// Records our own write so the resulting notification is not reported as
-    /// an external change.
-    pub fn note_own_write(&self, file: &Path) {
+    /// an external change. Called with the temp file before it replaces `file`:
+    /// the notification can come before the write returns.
+    pub fn note_own_write(&self, file: &Path, written: &Path) {
         if let Ok(inner) = self.inner.lock() {
-            if let (Ok(mut m), Some(fp)) = (inner.own_writes.lock(), fingerprint(file)) {
-                m.insert(file.to_path_buf(), fp);
-            }
+            inner.known.note(file, written);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::io::atomic::write_atomic;
+    use std::fs;
+
+    #[test]
+    fn our_own_write_is_known_before_it_shows() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("doc.pdf");
+        fs::write(&p, b"old").unwrap();
+        let watchers = Watchers::default();
+        write_atomic(&p, b"longer than before", |written| {
+            assert_eq!(fs::read(&p).unwrap(), b"old");
+            watchers.note_own_write(&p, written);
+        })
+        .unwrap();
+        assert!(!watchers.inner.lock().unwrap().known.changed(&p));
+    }
+
+    #[test]
+    fn a_change_by_another_program_is_reported_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("doc.pdf");
+        fs::write(&p, b"old").unwrap();
+        let known = Known::default();
+        known.note(&p, &p);
+        assert!(!known.changed(&p));
+        fs::write(&p, b"rewritten elsewhere").unwrap();
+        assert!(known.changed(&p));
+        assert!(!known.changed(&p));
+        fs::remove_file(&p).unwrap();
+        assert!(!known.changed(&p));
     }
 }

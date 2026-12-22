@@ -7,6 +7,7 @@ export type SessionController = Pick<
   | "password"
   | "editorMode"
   | "hasEditors"
+  | "hasChanges"
   | "serialize"
   | "reload"
   | "commitEditors"
@@ -37,9 +38,6 @@ export class PdfSession {
   private redoStack: Uint8Array[] = [];
   /** PDF.js holds changes that are not on disk. */
   private pdfjsModified = false;
-  /** PDF.js holds changes that `ctrl.bytes` lacks. Form values stay so once saved. */
-  private pending = false;
-  private serialising = false;
   private pdfjsUndo = false;
   private pdfjsRedo = false;
   /** Bytes differ from the file on disk (MuPDF changes not saved yet). */
@@ -56,11 +54,19 @@ export class PdfSession {
 
   get state(): SessionState {
     return {
-      dirty: this.pdfjsModified || this.bytesModified,
+      dirty: this.pdfjsModified || this.bytesModified || this.pdfjsUndo,
       canUndo: this.pdfjsUndo || this.undoStack.length > 0,
       canRedo: this.pdfjsRedo || this.redoStack.length > 0,
       revision: this.revision,
     };
+  }
+
+  /**
+   * PDF.js holds changes that `ctrl.bytes` lacks: form values stay so once saved.
+   * A drawing in progress only shows in the undo history, empty after a reload.
+   */
+  private get pending(): boolean {
+    return this.ctrl.hasChanges || this.pdfjsUndo;
   }
 
   private emit() {
@@ -70,12 +76,7 @@ export class PdfSession {
   // Controller callbacks -----------------------------------------------------
 
   setPdfjsModified(v: boolean) {
-    if (v) {
-      this.edits++;
-      this.pending = true;
-    } else if (!this.serialising) {
-      this.pending = false; // everything was undone, or another document was loaded
-    }
+    if (v) this.edits++;
     this.pdfjsModified = v;
     this.emit();
   }
@@ -85,6 +86,8 @@ export class PdfSession {
   }
 
   setPdfjsHistory(canUndo: boolean, canRedo: boolean) {
+    if (canUndo === this.pdfjsUndo && canRedo === this.pdfjsRedo) return;
+    this.edits++;
     this.pdfjsUndo = canUndo;
     this.pdfjsRedo = canRedo;
     this.emit();
@@ -120,11 +123,9 @@ export class PdfSession {
       return this.ctrl.bytes;
     }
     const { pdfjsModified, edits } = this;
-    this.serialising = true;
     try {
       return await this.ctrl.serialize();
     } finally {
-      this.serialising = false;
       // PDF.js reports "not modified" as soon as it has serialised, whatever
       // happens to the bytes next: a failed save, or an edit it did not include.
       this.pdfjsModified = pdfjsModified || this.edits !== edits;
@@ -135,7 +136,6 @@ export class PdfSession {
   private async load(bytes: Uint8Array) {
     await this.ctrl.reload(bytes);
     this.pdfjsModified = false;
-    this.pending = false;
     this.pdfjsUndo = false;
     this.pdfjsRedo = false;
     this.revision++;
