@@ -119,6 +119,10 @@ Fichiers de test : `tests/fixtures/`. Le fichier `tests/fixtures/markdown/demo.m
 - [ ] Dessiner, Ctrl+S, ajouter un rectangle, Ctrl+S, rouvrir : les deux sont présents (PDF-24).
 - [ ] Même séquence, puis Ctrl+Z plusieurs fois : le rectangle disparaît, puis le dessin (PDF-25).
 - [ ] Taper un texte libre puis Ctrl+S sans cliquer ailleurs : le texte est enregistré (PDF-10).
+- [ ] Un seul trait de crayon : la pastille et le bouton Annuler s'activent aussitôt ; Ctrl+W demande confirmation (APP-06).
+- [ ] Ctrl+Z enlève ce trait, et lui seul ; la pastille disparaît (PDF-25).
+- [ ] Dessiner puis Ctrl+S, crayon toujours actif : la pastille disparaît et aucun message « modifié sur le disque » n'apparaît (PDF-21).
+- [ ] Remplacer le PDF ouvert depuis un autre programme : un seul message, et le document se recharge.
 
 ## Retours du 2026-12-17
 

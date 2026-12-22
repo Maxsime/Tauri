@@ -18,11 +18,23 @@ pub enum FailPoint {
 /// volume, so the rename cannot degrade into a copy), flush to disk, read back
 /// and compare, then rename over the target. On any failure the target is
 /// untouched and the temp file is removed.
-pub fn write_atomic(target: &Path, data: &[u8]) -> AppResult<()> {
-    write_atomic_with(target, data, FailPoint::None)
+///
+/// `before_rename` receives the finished temp file, whose size and dates the
+/// target takes over: watchers can be told before the system notifies them.
+pub fn write_atomic(
+    target: &Path,
+    data: &[u8],
+    before_rename: impl FnOnce(&Path),
+) -> AppResult<()> {
+    write_atomic_with(target, data, before_rename, FailPoint::None)
 }
 
-pub fn write_atomic_with(target: &Path, data: &[u8], fail: FailPoint) -> AppResult<()> {
+pub fn write_atomic_with(
+    target: &Path,
+    data: &[u8],
+    before_rename: impl FnOnce(&Path),
+    fail: FailPoint,
+) -> AppResult<()> {
     let dir = target
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
@@ -47,7 +59,7 @@ pub fn write_atomic_with(target: &Path, data: &[u8], fail: FailPoint) -> AppResu
         return Err(AppError::PermissionDenied(target.display().to_string()));
     }
     let tmp = temp_path(dir, target);
-    let result = write_verify_rename(&tmp, target, data, permissions, fail);
+    let result = write_verify_rename(&tmp, target, data, permissions, before_rename, fail);
     if result.is_err() {
         // Best effort: the temp file may not exist if creation itself failed.
         let _ = fs::remove_file(&tmp);
@@ -60,6 +72,7 @@ fn write_verify_rename(
     target: &Path,
     data: &[u8],
     permissions: Option<fs::Permissions>,
+    before_rename: impl FnOnce(&Path),
     fail: FailPoint,
 ) -> AppResult<()> {
     {
@@ -91,6 +104,7 @@ fn write_verify_rename(
             source: std::io::Error::other("simulated interruption"),
         });
     }
+    before_rename(tmp);
     // On Windows std::fs::rename uses MoveFileExW(MOVEFILE_REPLACE_EXISTING).
     fs::rename(tmp, target).map_err(|e| AppError::io(target, e))?;
     if let Ok(d) = File::open(target.parent().unwrap_or(Path::new("."))) {
@@ -126,9 +140,9 @@ mod tests {
     fn creates_and_replaces() {
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("a.md");
-        write_atomic(&p, b"one").unwrap();
+        write_atomic(&p, b"one", |_| ()).unwrap();
         assert_eq!(fs::read(&p).unwrap(), b"one");
-        write_atomic(&p, b"two, longer").unwrap();
+        write_atomic(&p, b"two, longer", |_| ()).unwrap();
         assert_eq!(fs::read(&p).unwrap(), b"two, longer");
         assert!(leftovers(dir.path()).is_empty());
     }
@@ -139,7 +153,7 @@ mod tests {
         let p = dir.path().join("doc.pdf");
         fs::write(&p, b"original").unwrap();
         for fp in [FailPoint::AfterTempWrite, FailPoint::BeforeRename] {
-            assert!(write_atomic_with(&p, b"new content", fp).is_err());
+            assert!(write_atomic_with(&p, b"new content", |_| (), fp).is_err());
             assert_eq!(fs::read(&p).unwrap(), b"original");
             assert!(leftovers(dir.path()).is_empty(), "{fp:?}");
         }
@@ -153,7 +167,7 @@ mod tests {
         let mut perm = fs::metadata(&p).unwrap().permissions();
         perm.set_readonly(true);
         fs::set_permissions(&p, perm.clone()).unwrap();
-        let err = write_atomic(&p, b"x").unwrap_err();
+        let err = write_atomic(&p, b"x", |_| ()).unwrap_err();
         assert_eq!(err.code(), "permission_denied");
         assert_eq!(fs::read(&p).unwrap(), b"keep");
         #[allow(clippy::permissions_set_readonly_false)]
@@ -171,7 +185,7 @@ mod tests {
         fs::write(&real, b"old").unwrap();
         fs::set_permissions(&real, fs::Permissions::from_mode(0o600)).unwrap();
         std::os::unix::fs::symlink(&real, &link).unwrap();
-        write_atomic(&link, b"new").unwrap();
+        write_atomic(&link, b"new", |_| ()).unwrap();
         assert_eq!(fs::read(&real).unwrap(), b"new");
         assert!(fs::symlink_metadata(&link)
             .unwrap()
@@ -185,14 +199,17 @@ mod tests {
     fn missing_directory_is_reported() {
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("nope").join("a.md");
-        assert_eq!(write_atomic(&p, b"x").unwrap_err().code(), "not_found");
+        assert_eq!(
+            write_atomic(&p, b"x", |_| ()).unwrap_err().code(),
+            "not_found"
+        );
     }
 
     #[test]
     fn unicode_paths_work() {
         let dir = tempfile::tempdir().unwrap();
         let p = dir.path().join("Été 漢字.md");
-        write_atomic(&p, "ok".as_bytes()).unwrap();
+        write_atomic(&p, "ok".as_bytes(), |_| ()).unwrap();
         assert_eq!(fs::read(&p).unwrap(), b"ok");
     }
 }

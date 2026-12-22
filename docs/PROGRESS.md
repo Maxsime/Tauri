@@ -45,6 +45,9 @@ Une ligne par décision : date, décision, raison. Toute adaptation de la SPEC p
 - 2026-12-22 : l'écriture atomique suit les liens symboliques et conserve les permissions du fichier (paquets Linux).
 - 2026-12-22 : chemins POSIX gérés dans `io/paths.ts` et images locales servies par `liseuse-img://localhost` hors de Windows ; liens relatifs et images ne fonctionnaient pas sous Linux.
 - 2026-12-22 : workflow `ci` (Windows et Ubuntu) sur chaque pull request, en plus du workflow de publication.
+- 2026-12-22 : l'état « modifié » suit aussi l'historique d'annulation de PDF.js, seul à signaler un dessin en cours. Liseuse écoutait `annotationeditorstateschanged`, un événement que PDF.js 6 n'envoie plus (`editingstateschanged`) : Ctrl+Z n'annulait pas un dessin non enregistré, et la fermeture ne prévenait pas de sa perte. Un test compare maintenant les noms d'événements à la version installée.
+- 2026-12-22 : au moment d'enregistrer, `PdfSession` demande à PDF.js s'il détient des changements (`annotationStorage.serializable`) au lieu de suivre ses signaux, parfois tardifs. Reprendre un outil sur un document déjà annoté ne le marque plus comme modifié.
+- 2026-12-22 : une écriture de Liseuse est notée avant le remplacement du fichier, car la notification du système peut arriver avant la fin de l'écriture. Sinon le document passait pour modifié par un autre programme, et son rechargement effaçait l'historique d'annulation.
 
 ## Dette et problèmes connus
 
@@ -64,3 +67,4 @@ Une ligne par session : date, phase, fait, reste. Garder les dix dernières lign
 - 2026-12-15, P0 à P8 : toutes les phases implémentées sur demande (« fait toute les phases ») ; 29 tests Vitest et 13 tests Rust au vert, interface PDF vérifiée dans un navigateur avec backend simulé. Reste : checklists manuelles de TESTS.md dans l'appli installée.
 - 2026-12-16, refonte : interface redessinée, préférences, annotations de texte plus légères ; 32 tests Vitest au vert, vérifié dans le navigateur en clair et en sombre. Reste : retours de Maxime dans l'appli installée.
 - 2026-12-22, audit : perte d'annotations après enregistrement corrigée, compatibilité Linux, dépendances à jour (Mermaid 13), CI ajoutée ; 49 tests Vitest et 16 tests Rust au vert. Enregistrement, annulation, formulaire et Mermaid vérifiés dans Chrome avec `dev.html`. Reste : essai dans l'appli installée.
+- 2026-12-22, essai du paquet Linux de la 0.1.2 dans la vraie application : dessin en cours non signalé, pastille restée après Ctrl+S, fausses alertes « modifié sur le disque » ; corrigés. 54 tests Vitest et 18 tests Rust au vert. Reste : essai de l'installateur sous Windows.

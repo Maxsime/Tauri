@@ -59,9 +59,9 @@ pub fn write_file(request: Request<'_>, watchers: State<'_, Watchers>) -> AppRes
         .and_then(|v| v.to_str().ok())
         .ok_or_else(|| AppError::InvalidRequest("missing x-path header".into()))?;
     let path = PathBuf::from(percent_decode(header)?);
-    write_atomic(&path, data)?;
-    watchers.note_own_write(&path);
-    Ok(())
+    write_atomic(&path, data, |written| {
+        watchers.note_own_write(&path, written)
+    })
 }
 
 #[tauri::command]
@@ -73,9 +73,8 @@ pub fn write_text(
     watchers: State<'_, Watchers>,
 ) -> AppResult<()> {
     let p = PathBuf::from(path);
-    write_atomic(&p, &encoding::encode(&text, encoding, line_ending))?;
-    watchers.note_own_write(&p);
-    Ok(())
+    let bytes = encoding::encode(&text, encoding, line_ending);
+    write_atomic(&p, &bytes, |written| watchers.note_own_write(&p, written))
 }
 
 #[tauri::command]
@@ -128,7 +127,7 @@ pub fn load_store(key: String, app: AppHandle) -> AppResult<Option<String>> {
 #[tauri::command]
 pub fn save_store(key: String, json: String, app: AppHandle) -> AppResult<()> {
     let p = store_path(&app, &store_name(&key)?)?;
-    write_atomic(&p, json.as_bytes())
+    write_atomic(&p, json.as_bytes(), |_| ())
 }
 
 pub fn percent_decode(s: &str) -> AppResult<String> {
